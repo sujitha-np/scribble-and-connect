@@ -1,0 +1,25 @@
+export enum StacKEnum {
+  AUTHSTACK = 'authstack',
+  BOTTOMSTACK = 'bottomstack',
+  HOMESTACK = 'homestack',
+  CONTACTS = 'contacts',
+  SETTINGSSTACK = 'settingsstack',
+}
+export enum authStackEnum {
+  SPLASHSCREEN = 'splashScreen',
+  LOGIN = 'login',
+  HOME = 'home',
+  CONTACTS = 'contacts',
+  UPDATES = 'updates',
+  SETTINGS = 'settings',
+  CHAT = 'chat',
+  VIDEO = 'video',
+  TEMPLATE = 'template',
+  ADDCONTACT = 'addContact',
+  PROFILE = 'profile',
+  DASHBOARD = 'dashboard',
+  FORGOTPASSWORD = 'forgotpassword',
+  OTPSCREEN = 'otpscreen',
+  RESETPASSWRD = 'resetpasswrd',
+  QUICKMESSAGES = 'quickmessages',
+}

@@ -1,0 +1,110 @@
+> Task :gradle-plugin:settings-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:shared:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:shared:compileJava NO-SOURCE
+> Task :gradle-plugin:shared:processResources NO-SOURCE
+> Task :gradle-plugin:shared:classes UP-TO-DATE
+> Task :gradle-plugin:shared:jar UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:settings-plugin:pluginDescriptors UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:processResources UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:classes UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:jar UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:react-native-gradle-plugin:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:react-native-gradle-plugin:pluginDescriptors UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:processResources UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:classes UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:jar UP-TO-DATE
+
+> Configure project :app
+Reading env from: .env
+
+> Configure project :react-native-video
+Kotlin version is correct: 2.0.21
+AndroidX version is correct: 1.9.3
+useExoplayerIMA: false
+useExoplayerSmoothStreaming: true
+useExoplayerDash: true
+useExoplayerHls: true
+useExoplayerRtsp: false
+buildFromSource: false
+
+> Task :app:createBundleReleaseJsAndAssets
+ WARN  the transform cache was reset.
+                Welcome to Metro v0.81.5
+              Fast - Scalable - Integrated
+
+
+error node_modules/react-native-screens/src/fabric/ScreenNativeComponent.ts: /Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/react-native-screens/src/fabric/ScreenNativeComponent.ts: Unknown prop type for "onAppear": "undefined".
+Error: /Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/react-native-screens/src/fabric/ScreenNativeComponent.ts: Unknown prop type for "onAppear": "undefined"
+    at getTypeAnnotation (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/typescript/components/componentsUtils.js:410:13)
+    at buildPropSchema (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/parsers-commons.js:1109:21)
+    at /Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/typescript/parser.js:551:26
+    at Array.map (<anonymous>)
+    at TypeScriptParser.getProps (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/typescript/parser.js:551:10)
+    at buildComponentSchema (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/typescript/components/index.js:38:35)
+    at buildSchemaFromConfigType (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/parsers-commons.js:634:34)
+    at buildSchema (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/parsers-commons.js:698:10)
+    at TypeScriptParser.parseString (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/codegen/lib/parsers/typescript/parser.js:137:12)
+    at parseFile (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/babel-plugin-codegen/index.js:41:29)
+    at generateViewConfig (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/babel-plugin-codegen/index.js:50:18)
+    at PluginPass.exit (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/babel-plugin-codegen/index.js:171:32)
+    at newFn (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/visitors.js:168:14)
+    at NodePath._call (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/path/context.js:50:20)
+    at NodePath.call (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/path/context.js:40:18)
+    at NodePath.visit (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/path/context.js:95:8)
+    at TraversalContext.visitQueue (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/context.js:90:16)
+    at TraversalContext.visitSingle (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/context.js:66:19)
+    at TraversalContext.visit (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/context.js:113:19)
+    at traverseNode (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/traverse-node.js:130:17)
+    at traverse (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/traverse/lib/index.js:53:34)
+    at transformFile (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/core/lib/transformation/index.js:79:29)
+    at transformFile.next (<anonymous>)
+    at run (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/core/lib/transformation/index.js:25:12)
+    at run.next (<anonymous>)
+    at /Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/core/lib/transform-ast.js:23:33
+    at Generator.next (<anonymous>)
+    at evaluateSync (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/gensync/index.js:251:28)
+    at sync (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/gensync/index.js:89:14)
+    at stopHiding - secret - don't use this - v1 (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/core/lib/errors/rewrite-stack-trace.js:47:12)
+    at transformFromAstSync (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@babel/core/lib/transform-ast.js:41:83)
+    at Object.transform (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/@react-native/metro-babel-transformer/src/index.js:217:7)
+    at Object.transform (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/react-native-svg-transformer/index.js:64:24)
+    at transformJSWithBabel (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/metro-transform-worker/src/index.js:308:45)
+    at Object.transform (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/metro-transform-worker/src/index.js:438:18)
+    at transformFile (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/metro/src/DeltaBundler/Worker.flow.js:54:36)
+    at Object.transform (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/metro/src/DeltaBundler/Worker.flow.js:30:10)
+    at execFunction (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/jest-worker/build/workers/processChild.js:149:17)
+    at execHelper (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/jest-worker/build/workers/processChild.js:137:5)
+    at execMethod (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/jest-worker/build/workers/processChild.js:140:5)
+    at process.messageListener (/Users/ginger/Documents/Ginger/eazyCRM_New/node_modules/jest-worker/build/workers/processChild.js:44:7)
+    at process.emit (node:events:508:28)
+    at emit (node:internal/child_process:933:14)
+
+> Task :app:createBundleReleaseJsAndAssets FAILED
+
+[Incubating] Problems report is available at: file:///Users/ginger/Documents/Ginger/eazyCRM_New/android/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:createBundleReleaseJsAndAssets'.
+> Process 'command 'node'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.12/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 22s
+11 actionable tasks: 1 executed, 10 up-to-date

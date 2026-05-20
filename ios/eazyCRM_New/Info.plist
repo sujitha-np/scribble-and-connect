@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>eazyCRM_New</string>
+	<string>Scribble and Connect</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,14 +26,35 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
+		<key>LSSupportsOpeningDocumentsInPlace</key>
+		<true/>
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>UIFileSharingEnabled</key>
+		<true/>
 	</dict>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>This app needs access to your media library to provide personalized music recommendations and playlists.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Access to your device's camera is required to capture photos and videos for various app features, such as taking pictures, and recording video messages and sending these messages to other app users.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>ContactsList needs your permission to access your contacts</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>This app requires location access to provide location-based features.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This app requires access to your device's microphone to record audio for sending voice messages.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Access to your photo library is essential for uploading, customizing profile pictures, and seamless photo interaction within the app.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Access to your photo library is required to select and use images and videos from your device's storage within the app. This allows you to upload, view, and manage media content.</string>
+	<key>NSSupportsSuddenTermination</key>
+	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>MaterialIcons.ttf</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
@@ -43,10 +64,16 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>
 </plist>

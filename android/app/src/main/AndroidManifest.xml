@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
       android:name=".MainApplication"
@@ -9,7 +14,16 @@
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
-      android:supportsRtl="true">
+      android:screenOrientation="portrait">
+
+      <!-- Support for 16KB page sizes required by Google Play Store -->
+      <property
+        android:name="android.app.16kb_page_agnostic"
+        android:value="true" />
+
+      <meta-data
+        android:name="android.app.16kb_page_agnostic"
+        android:value="true" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -22,5 +36,23 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+
+      <provider
+		android:name="com.vinzscam.reactnativefileviewer.FileProvider"
+		android:authorities="${applicationId}.provider"
+		android:exported="false"
+		android:grantUriPermissions="true">
+		<meta-data
+			android:name="android.support.FILE_PROVIDER_PATHS"
+			android:resource="@xml/file_viewer_provider_paths"
+		/>
+	</provider>
     </application>
+
+    <queries>
+      <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:mimeType="application/pdf" />
+      </intent>
+    </queries>
 </manifest>
