@@ -6486,6 +6486,11 @@ react-native-animatable@1.4.0:
   dependencies:
     prop-types "^15.8.1"
 
+react-native-audio-recorder-player@^4.5.0:
+  version "4.5.0"
+  resolved "https://registry.npmjs.org/react-native-audio-recorder-player/-/react-native-audio-recorder-player-4.5.0.tgz"
+  integrity sha512-+XhF/vTcp/Igzulhk+aL/XPGDjTkZPHKcjMQP9KGFXBVRvYYYoMQxwqqNCAVN0IK7FyTK+jYS9Ouy6kngQLgeQ==
+
 react-native-blob-util@^0.19.11:
   version "0.19.11"
   resolved "https://registry.npmjs.org/react-native-blob-util/-/react-native-blob-util-0.19.11.tgz"
@@ -6590,6 +6595,11 @@ react-native-modal@^14.0.0-rc.1:
   integrity sha512-v5pvGyx1FlmBzdHyPqBsYQyS2mIJhVmuXyNo5EarIzxicKhuoul6XasXMviGcXboEUT0dTYWs88/VendojPiVw==
   dependencies:
     react-native-animatable "1.4.0"
+
+react-native-nitro-modules@^0.29.2:
+  version "0.29.2"
+  resolved "https://registry.npmjs.org/react-native-nitro-modules/-/react-native-nitro-modules-0.29.2.tgz"
+  integrity sha512-MdBiM+Rt/8T3xtstm1V7nkpwTEIXENjoU5Rb01Pkc4/tqP/6YQ3W0ZtVtZ6RwbRzBv9rJ12+7bgHeNNZ7WoRNw==
 
 react-native-otp-inputs@^7.4.0:
   version "7.4.0"

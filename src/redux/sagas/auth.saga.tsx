@@ -94,7 +94,10 @@ function* resetPassword(action: any) {
     );
     if (response && response.data.status === 'success') {
       AsyncStorage.setItem('token', '');
+      AsyncStorage.setItem('tenantID', '');
       yield put(authSlice.actions.setAuthToken(''));
+      yield put(authSlice.actions.setUser(null));
+      yield put(chatList.actions.setEmptyChatList({data: []}));
       resetNavigation({
         index: 0,
         routes: [{name: StacKEnum.AUTHSTACK}],

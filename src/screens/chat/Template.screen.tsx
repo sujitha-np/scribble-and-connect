@@ -1,5 +1,6 @@
 import {
   Alert,
+  AppState,
   BackHandler,
   FlatList,
   Image,
@@ -108,10 +109,49 @@ const Template = () => {
   const mediaTemplate: mediaTemplate | null = useSelector(
     (state: RootState) => state.chat.mediaTemplate,
   );
+  const chatMessages = useSelector((state: RootState) => state.chat.data);
+  const buisnessProfileDetails = useSelector((state: RootState) => state.chatList?.buisnessProfileDetails);
+  const buisnessProfile = useSelector((state: RootState) => state.chatList?.buisnessProfile);
+
   const [data, setData] = useState();
   const [updatedString, setUpdatedString] = useState('');
   const [active, setSActive] = useState(false);
   const [search, setSearch] = useState('');
+
+  const getPhoneNumberId = () => {
+    if (key?.phone_number_id) return key.phone_number_id;
+    if (key?.accountId) return key.accountId;
+    
+    // Fallback to chat messages
+    if (chatMessages && Array.isArray(chatMessages)) {
+      for (const group of chatMessages) {
+        if (group?.messages && Array.isArray(group.messages)) {
+          for (const msg of group.messages) {
+            if (msg?.phone_number_id) {
+              return msg.phone_number_id;
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback to business details
+    if (buisnessProfileDetails) {
+      if ((buisnessProfileDetails as any).phone_number_id) return (buisnessProfileDetails as any).phone_number_id;
+      if ((buisnessProfileDetails as any).id) return (buisnessProfileDetails as any).id;
+      if ((buisnessProfileDetails as any).accountId) return (buisnessProfileDetails as any).accountId;
+    }
+
+    // Fallback to business profile data
+    const profileData = (buisnessProfile as any)?.data;
+    if (profileData && Array.isArray(profileData) && profileData.length > 0) {
+      if (profileData[0]?.phone_number_id) return profileData[0].phone_number_id;
+      if (profileData[0]?.id) return profileData[0].id;
+      if (profileData[0]?.accountId) return profileData[0].accountId;
+    }
+
+    return '';
+  };
 
   const [isCatalog, setIsCatalog] = useState(false);
   const [filteredData, setFilteredData] = useState(catalog);
@@ -138,11 +178,20 @@ const Template = () => {
     const socket = io(Appconfig.URL, {
       path: '/socket/',
       auth: {token: token, tenantId: tenantID},
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       upgrade: true,
-      reconnectionAttempts: 5,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
+
+    // Handle AppState changes (foreground/background reconnect)
+    const handleAppStateChange = (nextAppState: any) => {
+      if (nextAppState === 'active' && socketRef.current && !socketRef.current.connected) {
+        console.log('📡 [Template] App returned to active state, manually reconnecting socket...');
+        socketRef.current.connect();
+      }
+    };
+    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
     socketRef.current = socket;
 
@@ -162,6 +211,7 @@ const Template = () => {
     });
 
     return () => {
+      appStateSubscription.remove();
       if (socketRef.current) {
         console.log('📡 [Template] Cleaning up socket connection');
         socket.off('connect');
@@ -556,6 +606,11 @@ const Template = () => {
     }
     let isFilled = await isBodyFieldsFilled();
     if (isFilled) {
+      Toast.show({
+        type: ALERT_TYPE.DANGER,
+        title: 'Validation Error',
+        textBody: 'Please fill in all template fields before sending.',
+      });
       return false;
     }
 
@@ -596,7 +651,7 @@ const Template = () => {
         type: mediaTemplate?.type || mediaTemplate?.mime || 'application/octet-stream',
       };
 
-      headerAssetId = await uploadToMetaRequest(fileData, key?.phone_number_id);
+      headerAssetId = await uploadToMetaRequest(fileData, getPhoneNumberId());
 
       if (!headerAssetId) {
         Toast.show({
@@ -663,20 +718,16 @@ const Template = () => {
       type: 'template',
       to: key?.phone_number,
       chatId: key?._id,
+      phone_number_id: getPhoneNumberId(),
       message: {
-        isProductMsg: selectedItems && selectedItems.length > 0 ? true : false,
         name: data?.name,
-        language: { code: data?.language },
+        // language: typeof data?.language === 'object' && data?.language ? data?.language : { code: data?.language || 'en' },
         components: components,
+        // isProductMsg: selectedItems && selectedItems.length > 0 ? true : false,
+        ...(selectedItems && selectedItems.length > 0 ? { products: selectedItems } : {}),
       },
     };
 
-    // Add products if selected (for product message templates)
-    if (selectedItems && selectedItems.length > 0) {
-      templatePayload.products = selectedItems;
-    }
-
-    console.log('📡 [Template] Socket payload:', JSON.stringify(templatePayload, null, 2));
 
     // Step 3: Send via socket
     Toast.show({

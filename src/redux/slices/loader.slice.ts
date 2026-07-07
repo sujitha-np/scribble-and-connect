@@ -11,8 +11,7 @@ const loader = createSlice({
   },
   reducers: {
     setLoader: (state: any, action: loaderAction) => {
-      state = action.payload;
-      return state;
+      state.loading = action.payload.loading;
     },
   },
 });

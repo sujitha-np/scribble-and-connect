@@ -2,6 +2,11 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// Tell RN libraries where react-native lives so they don't need to call `node` at build time
+// This fixes "Cannot run program node" errors when building from Android Studio (GUI apps
+// don't inherit shell PATH, so `node` is not found).
+project.ext.set("REACT_NATIVE_NODE_MODULES_DIR", file("$rootDir/../node_modules/react-native"))
+
 // Apply react-native-config to read .env file
 project.ext.envConfigFiles = [
     debug: ".env",
@@ -138,3 +143,5 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

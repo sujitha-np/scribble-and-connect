@@ -33,6 +33,7 @@ import {
   useRef,
   Key,
   ReactPortal,
+  useCallback,
 } from 'react';
 import Video from 'react-native-video';
 import {
@@ -109,7 +110,7 @@ const HighlightedText: React.FC<HighlightedTextProps> = ({
   const styles = chatStyles(theme);
   if (!highlight)
     return (
-      <Text style={[sender ? styles.sender : styles.receiver, styles.lab]}>
+      <Text style={[sender ? styles.sender : styles.receiver, styles.lab, textStyle]}>
         {text}
       </Text>
     );
@@ -220,6 +221,7 @@ const renderReplyContent = (
 
   switch (reply_to.message_type) {
     case 'text':
+    case 'button':
       return (
         <Text style={mode === 'outgoing' ? styles.replay : styles.replay1}>
           {reply_to.content}
@@ -336,6 +338,78 @@ export const TextComponent = (props: TextProps) => {
   );
 };
 
+export const ButtonComponent = (props: TextProps) => {
+  const {theme} = useTheme();
+  const styles = chatStyles(theme);
+
+  const handleSwipe = (isSwiped: boolean) => {
+    props.reply?.(isSwiped);
+    props.playItem?.(props.item?.message);
+    props.messenger?.(props.item?.flag);
+  };
+
+  const buttonText =
+    props.item?.message?.button?.text ||
+    props.item?.message?.button?.payload ||
+    '';
+
+  return (
+    <SwipeableWrapper onSwipe={handleSwipe} onLongPress={props.onSelect}>
+      <View style={styles.container}>
+        <View>
+          {props.item?.flag === 'outgoing' ? (
+            <View style={styles.container1}>
+              {props.item?.reply_to && (
+                <View style={styles.ReplayCont}>
+                  <Text style={styles.replay}>
+                    {props.item?.reply_to.sender}
+                  </Text>
+                  {renderReplyContent(
+                    props.item?.reply_to,
+                    'outgoing',
+                    props.item.phone_number_id,
+                  )}
+                </View>
+              )}
+              <HighlightedText
+                text={buttonText}
+                highlight={props.search}
+                sender={true}
+              />
+              {RenderStatus(props.item)}
+            </View>
+          ) : (
+            <View style={styles.container2}>
+              {props.item?.reply_to && (
+                <View style={styles.ReplayCont1}>
+                  <Text style={styles.replay1}>
+                    {props.item?.reply_to.sender}
+                  </Text>
+
+                  {renderReplyContent(
+                    props.item?.reply_to,
+                    'incoming',
+                    props.item.phone_number_id,
+                  )}
+                </View>
+              )}
+              <HighlightedText
+                text={buttonText}
+                highlight={props.search}
+                sender={false}
+              />
+              <Text style={styles.time2}>
+                {' '}
+                {formatTime(props.item?.createdAt)}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </SwipeableWrapper>
+  );
+};
+
 export const ImageComponent = (props: ImageProps) => {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [urlFailed, setUrlFailed] = useState(false);
@@ -392,7 +466,7 @@ export const ImageComponent = (props: ImageProps) => {
             setIsLoading(false);
     };
     fetchThumbnail();
-  }, []);
+  }, [props.item, props.phoneNumberId]);
 
   // Fallback: If the direct URL fails to load, try fetching via API
   useEffect(() => {
@@ -457,6 +531,7 @@ export const ImageComponent = (props: ImageProps) => {
                 data: thumbnail,
                 item: 'image',
                 filename: filename,
+                phoneNumberId: props.phoneNumberId || props.item.phone_number_id,
               });
             }}>
             <View>
@@ -519,6 +594,7 @@ export const ImageComponent = (props: ImageProps) => {
                 data: thumbnail,
                 item: 'image',
                 filename: filename,
+                phoneNumberId: props.phoneNumberId || props.item.phone_number_id,
               });
             }}>
             <View>
@@ -565,53 +641,174 @@ export const ImageComponent = (props: ImageProps) => {
     </SwipeableWrapper>
   );
 };
+// const RenderStatus = (item: any) => {
+
+//   const {theme} = useTheme();
+//   const styles = chatStyles(theme);
+//   return (
+//     <View
+//       style={{
+//         marginLeft: 'auto',
+//         flexDirection: 'row',
+//         paddingLeft: 5,
+//       }}>
+//       <Text style={styles.time}> {formatTime(item?.createdAt)}</Text>
+//       {item?.status === 1 ? (
+//         <View style={{marginTop: -1}}>
+//           <Image
+//             style={{
+//               width: width * 0.045,
+//               height: width * 0.045,
+//               resizeMode: 'contain',
+//             }}
+//             source={C.images.chat.check}
+//           />
+//           {/* <ReadIcon width={width * 0.045} height={width * 0.045} /> */}
+//         </View>
+//       ) : item?.status === 2 ? (
+//         <Image
+//           style={{
+//             width: width * 0.045,
+//             height: width * 0.045,
+//             resizeMode: 'contain',
+//           }}
+//           source={C.images.chat.check}
+//         />
+//       ) : item?.status === 3 ? (
+//         <View style={{}}>
+//           <DeliveredIcon width={width * 0.045} height={width * 0.045} />
+//         </View>
+//       ) : item?.status === 4 ? (
+//         <View
+//           style={{paddingHorizontal: 2, paddingTop: 2, alignItems: 'center'}}>
+//           <NotAllowed width={width * 0.045} height={width * 0.045} />
+//         </View>
+//       ) : null}
+//     </View>
+//   );
+// };
+
+
+
+
+
+
 const RenderStatus = (item: any) => {
   const {theme} = useTheme();
   const styles = chatStyles(theme);
+
+  // Only show status for outgoing messages
+  if (item?.flag !== 'outgoing') {
+    return (
+      <View style={{marginLeft: 'auto', paddingLeft: 5, alignItems: 'center'}}>
+        <Text style={styles.time}>{formatTime(item?.createdAt)}</Text>
+      </View>
+    );
+  }
+
+  const renderIcon = () => {
+    switch (item?.status) {
+      case 1: // Sent - Single Tick Grey
+        return (
+          <View style={{marginTop: -1}}>
+            <Image
+              style={{
+                width: width * 0.04,
+                height: width * 0.04,
+                resizeMode: 'contain',
+              }}
+              source={C.images.chat.check}
+            />
+          </View>
+        );
+      case 2: // Delivered - Double Tick Grey
+        return (
+           <View style={{marginTop: 2}}>
+            <DeliveredIcon
+              width={width * 0.045}
+              height={width * 0.045}
+              stroke="#34B7F1"
+            />
+          </View>
+        );
+      case 3: // Read - Double Tick Blue
+        return (
+          <View style={{marginTop: 2}}>
+            <DeliveredIcon
+              width={width * 0.045}
+              height={width * 0.045}
+              stroke="#34B7F1"
+            />
+          </View>
+        );
+      case 4: // Failed - Red Exclamation
+        return (
+          <View
+            style={{paddingHorizontal: 2, paddingTop: 2, alignItems: 'center'}}>
+            <NotAllowed width={width * 0.045} height={width * 0.045}  />
+          </View>
+        );
+      default:
+        // Status 0 or undefined - Sending state
+        return null;
+    }
+  };
+
   return (
     <View
       style={{
         marginLeft: 'auto',
         flexDirection: 'row',
         paddingLeft: 5,
+        alignItems: 'center',
       }}>
-      <Text style={styles.time}> {formatTime(item?.createdAt)}</Text>
-      {item?.status === 1 ? (
-        <View style={{marginTop: -1}}>
-          <Image
-            style={{
-              width: width * 0.045,
-              height: width * 0.045,
-              resizeMode: 'contain',
-            }}
-            source={C.images.chat.check}
-          />
-          {/* <ReadIcon width={width * 0.045} height={width * 0.045} /> */}
-        </View>
-      ) : item?.status === 2 ? (
-        <Image
-          style={{
-            width: width * 0.045,
-            height: width * 0.045,
-            resizeMode: 'contain',
-          }}
-          source={C.images.chat.check}
-        />
-      ) : item?.status === 3 ? (
-        <View style={{}}>
-          <DeliveredIcon width={width * 0.045} height={width * 0.045} />
-        </View>
-      ) : item?.status === 4 ? (
-        <View
-          style={{paddingHorizontal: 2, paddingTop: 2, alignItems: 'center'}}>
-          <NotAllowed width={width * 0.045} height={width * 0.045} />
-        </View>
-      ) : null}
+      <Text style={styles.time}>{formatTime(item?.createdAt)}</Text>
+      {renderIcon()}
     </View>
   );
 };
 export const DocumentComponent = (props: DocumentProps) => {
   let doc = props.item.message.document || props.item.message.image;
+
+  const getDocIcon = (docData: any) => {
+    if (!docData) {
+      return C.images.chat.pdf;
+    }
+    const format = docData.format?.toLowerCase() || '';
+    const mimeType = docData.mime_type?.toLowerCase() || '';
+    const filename = docData.filename?.toLowerCase() || '';
+
+    if (
+      format === 'word' ||
+      mimeType === 'application/msword' ||
+      mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      filename.endsWith('.doc') ||
+      filename.endsWith('.docx')
+    ) {
+      return C.images.chat.word;
+    }
+
+    if (
+      format === 'pdf' ||
+      mimeType === 'application/pdf' ||
+      filename.endsWith('.pdf')
+    ) {
+      return C.images.chat.pdf;
+    }
+
+    if (
+      format === 'excel' ||
+      mimeType === 'application/vnd.ms-excel' ||
+      mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+      filename.endsWith('.xls') ||
+      filename.endsWith('.xlsx')
+    ) {
+      return C.images.chat.excel;
+    }
+
+    return C.images.chat.pdf;
+  };
+
   const {downloadAttachment} = useRenderMedia();
   const {theme} = useTheme();
   const styles = chatStyles(theme);
@@ -657,6 +854,7 @@ export const DocumentComponent = (props: DocumentProps) => {
             onPress={() => {
               fetchThumbnail();
               // downloadAttachment(doc);
+              console.log("doc.format ",doc )
             }}>
             <Image
               resizeMode="contain"
@@ -664,16 +862,7 @@ export const DocumentComponent = (props: DocumentProps) => {
                 width: width * 0.08,
                 height: width * 0.07,
               }}
-              source={
-                doc.format === 'word' || doc.mime_type === 'application/msword'
-                  ? C.images.chat.word
-                  : doc.mime_type === 'application/pdf' || doc.format === 'pdf'
-                  ? C.images.chat.pdf
-                  : doc.mime_type === 'application/vnd.ms-excel' ||
-                    doc.format === 'excel'
-                  ? C.images.chat.excel
-                  : ''
-              }
+              source={getDocIcon(doc)}
             />
             <Text style={[styles.pdf, {color: '#fff'}]}>{doc.filename}</Text>
           </TouchableOpacity>
@@ -711,16 +900,7 @@ export const DocumentComponent = (props: DocumentProps) => {
                 width: width * 0.08,
                 height: width * 0.07,
               }}
-              source={
-                doc.format === 'word' || doc.mime_type === 'application/msword'
-                  ? C.images.chat.word
-                  : doc.mime_type === 'application/pdf' || doc.format === 'pdf'
-                  ? C.images.chat.pdf
-                  : doc.mime_type === 'application/vnd.ms-excel' ||
-                    doc.format === 'excel'
-                  ? C.images.chat.excel
-                  : ''
-              }
+              source={getDocIcon(doc)}
             />
             <Text style={styles.pdf}>{doc.filename}</Text>
           </TouchableOpacity>
@@ -761,7 +941,7 @@ export const VideoComponent = (props: DocumentProps) => {
       }
     };
     fetchThumbnail();
-  }, []);
+  }, [props.item, props.phoneNumberId]);
   const handleSwipe = (isSwiped: boolean) => {
     props.reply(isSwiped);
     props.playItem(props.item?.message);
@@ -885,7 +1065,15 @@ const ListMessage = ({content, search}) => {
   let parcedMessage, type, bodyText, headerText, footerText, actions, buttons;
 
   if (message_input) {
-    parcedMessage = JSON.parse(message_input);
+    if (typeof message_input === 'object') {
+      parcedMessage = message_input;
+    } else {
+      try {
+        parcedMessage = JSON.parse(message_input);
+      } catch (e) {
+        console.error("Error parsing message_input in ListMessage:", e);
+      }
+    }
     type = parcedMessage?.interactive?.type;
 
     bodyText = parcedMessage?.interactive?.body?.text;
@@ -950,6 +1138,14 @@ const ListMessage = ({content, search}) => {
         highlight={search}
         sender={false}
       />
+      {content.message?.interactive?.list_reply?.description ? (
+        <HighlightedText
+          text={content.message?.interactive?.list_reply?.description}
+          highlight={search}
+          sender={false}
+          textStyle={{fontSize: 12, marginTop: 4, opacity: 0.8}}
+        />
+      ) : null}
       <Text style={styles.time2}> {formatTime(content?.createdAt)}</Text>
     </View>
   );
@@ -961,7 +1157,15 @@ const InteractiveButtonMessage = ({content, search}) => {
   let parcedMessage, type, bodyText, headerText, footerText, actions, buttons;
 
   if (message_input) {
-    parcedMessage = JSON.parse(message_input);
+    if (typeof message_input === 'object') {
+      parcedMessage = message_input;
+    } else {
+      try {
+        parcedMessage = JSON.parse(message_input);
+      } catch (e) {
+        console.error("Error parsing message_input in InteractiveButtonMessage:", e);
+      }
+    }
     type = parcedMessage?.interactive?.type;
 
     bodyText = parcedMessage?.interactive?.body?.text;
@@ -1384,14 +1588,32 @@ export const TemplateMessages = (props: TextProps) => {
 
   const [textBody, setTextBody] = useState('');
   // Asynchronous function to replace placeholders
-  const replacePlaceholders = (text: string) => {
-    const parsedData =
-      props?.item?.message?.template?.content &&
-      JSON.parse(props.item.message.template.content);
+  const replacePlaceholders = useCallback((text: string) => {
+    let components = null;
+    if (props?.item?.message?.template?.content) {
+      const content = props.item.message.template.content;
+      let parsedData = null;
+      if (typeof content === 'object') {
+        parsedData = content;
+      } else {
+        try {
+          parsedData = JSON.parse(content);
+        } catch (e) {
+          console.error("Error parsing template content in replacePlaceholders:", e);
+        }
+      }
+      components = parsedData?.template?.components;
+    } else if (props?.item?.message?.template?.components) {
+      components = props.item.message.template.components;
+    }
+
     const parameters =
-      parsedData &&
-      parsedData?.template?.components?.find(
-        (component: {type: string}) => component.type === 'body',
+      components &&
+      components.find(
+        (component: {type: string}) =>
+          component.type === 'body' ||
+          component.type === 'BODY' ||
+          component.type?.toLowerCase() === 'body',
       );
     if (!parameters?.parameters) return text;
 
@@ -1402,7 +1624,7 @@ export const TemplateMessages = (props: TextProps) => {
     });
     setTextBody(text);
     return text;
-  };
+  }, [props.item]);
 
   useEffect(() => {
     if (data && data.length > 0 && data[0]?.components) {
@@ -1413,7 +1635,7 @@ export const TemplateMessages = (props: TextProps) => {
         }
       });
     }
-  }, []);
+  }, [data, props.item, replacePlaceholders]);
   const handleSwipe = (isSwiped: boolean) => {
     props.reply?.(isSwiped);
     props.playItem(props.item?.message);

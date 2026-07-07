@@ -18,9 +18,8 @@ const getEnvValues = () => {
       // Strip any quotes from the URL
       url = env.URL.replace(/^['"]|['"]$/g, '');
     }
-    console.log('Loaded env config:', { baseUrl, url });
   } catch (error) {
-    console.warn('Failed to load @env, using fallback URLs');
+    // Silent catch
   }
   
   return { baseUrl, url };

@@ -6,6 +6,7 @@ buildscript {
         targetSdkVersion = 35
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.0.21"
+        REACT_NATIVE_NODE_MODULES_DIR = file("$rootDir/../node_modules/react-native")
     }
     repositories {
         google()
@@ -19,3 +20,18 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    repositories {
+        all { repo ->
+            if (repo instanceof MavenArtifactRepository) {
+                def url = repo.url.toString()
+                if (url.startsWith("https://www.jitpack.io")) {
+                    project.logger.warn("Redirecting repository ${repo.name} from www.jitpack.io to jitpack.io")
+                    repo.url = uri(url.replace("https://www.jitpack.io", "https://jitpack.io"))
+                }
+            }
+        }
+    }
+}
+

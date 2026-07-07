@@ -21,6 +21,7 @@ import {navigate, resetNavigation} from '../../utils/navigation';
 import {authStackEnum, StacKEnum} from '../../enums/route.enums';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {authSlice} from '../../redux/slices/auth.slice';
+import {chatList} from '../../redux/slices/chatList.slice';
 import {Switch} from 'react-native-switch';
 import Button from '../../components/Button/Button.component';
 import {themeOptions} from '../../constants/filterOptions';
@@ -57,10 +58,13 @@ const Settings = () => {
   const onClickLogout = async () => {
     try {
       await AsyncStorage.setItem('token', '');
+      await AsyncStorage.setItem('tenantID', '');
     } catch (error) {
       console.error('Error clearing token:', error);
     }
     dispatch(authSlice.actions.setAuthToken(''));
+    dispatch(authSlice.actions.setUser(null));
+    dispatch(chatList.actions.setEmptyChatList({data: []}));
     resetNavigation({
       index: 0,
       routes: [{name: StacKEnum.AUTHSTACK}],
@@ -111,7 +115,7 @@ const Settings = () => {
             />
           )}
           <View style={styles.profile}>
-            <Text style={styles.userName}>{user.clientName}</Text>
+            <Text style={styles.userName}>{user?.clientName}</Text>
             {buisnessProfile?.data[0]?.email && (
               <Text style={styles.number}>
                 {buisnessProfile?.data[0]?.email}

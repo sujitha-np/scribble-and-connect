@@ -119,14 +119,17 @@ function* sendChatMessages(action: any) {
       JSON.stringify(response?.data, null, 2),
     );
 
-    if (response && response.status === 200) {
+    if (response && (response.status === 200 || response.status === 201)) {
       if (action.payload.mode === 'template') {
         navigate(authStackEnum.CHAT, {key: action.payload.id});
       }
 
       // Add the sent message to chat state from API response
       const messageData =
-        response?.data?.result ?? response?.data?.data ?? response?.data;
+        response?.data?.result ??
+        response?.data?.data ??
+        response?.data?.message ??
+        response?.data;
       console.log(
         '📤 [SAGA] messageData to add:',
         JSON.stringify(messageData, null, 2),

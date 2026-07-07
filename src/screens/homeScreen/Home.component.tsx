@@ -52,6 +52,8 @@ export default ModalStructure;
 export const Modalstyles = (theme: any) =>
   StyleSheet.create({
     modal: {
+      justifyContent: 'flex-start',
+      margin: 0,
       maxHeight: '25%',
       minHeight: '10%',
       width: '60%',

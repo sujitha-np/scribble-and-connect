@@ -171,10 +171,11 @@ export const sendMessagesRequest = async (body: any) => {
 
       return response;
     } catch (error: any) {
+      console.error('❌ [API] sendMessagesRequest axios error:', error);
       Toast.show({
         type: ALERT_TYPE.DANGER,
         title: 'Something went wrong!',
-        textBody: 'Please try again',
+        textBody: error?.message || 'Please try again',
       });
       return false;
     }
@@ -332,8 +333,8 @@ export const uploadToMetaRequest = async (
       phoneNumberId ? `?phone_number_id=${phoneNumberId}` : ''
     }`;
 
-    // Fix file URI for BlobUtil: remove file:// prefix for both platforms
-    const cleanPath = file.uri.replace(/^file:\/\//, '');
+    // Fix file URI for BlobUtil: remove file:// prefix for both platforms and decode URL-encoded characters
+    const cleanPath = decodeURIComponent(file.uri.replace(/^file:\/\//, ''));
 
     const fetchResponse = await ReactNativeBlobUtil.config({
       timeout: 300000,
@@ -386,18 +387,22 @@ export const uploadToMetaRequest = async (
 
     if (mediaId) {
       return mediaId;
-    } else if (responseData?.status === 'success') {
-      return null;
     } else {
       console.warn(
         '[Media Upload] No media ID in success response:',
         responseData,
       );
+      Toast.show({
+        type: ALERT_TYPE.DANGER,
+        title: 'Upload Failed',
+        textBody: 'Server response did not contain a valid media ID.',
+      });
       return null;
     }
   } catch (error: any) {
     const errStatus = error.response?.status || error.status || error.message;
     const errorData = error.response?.data || error.data || {};
+    const errorMessage = errorData?.message || error.message || 'Unknown upload error';
 
     console.error('[Media Upload] Error:', {
       status: errStatus,
@@ -405,21 +410,12 @@ export const uploadToMetaRequest = async (
       data: errorData,
     });
 
-    // Detailed alert for the user
-    import('react-native').then(({Alert}) => {
-      Alert.alert(
-        'Upload Failed',
-        `Status: ${errStatus}\nMessage: ${
-          error.message
-        }\nDetails: ${JSON.stringify(errorData).substring(0, 200)}`,
-      );
-    });
-
     Toast.show({
       type: ALERT_TYPE.DANGER,
       title: 'Upload Failed',
-      textBody: `[${errStatus}] Failed to upload media`,
+      textBody: `Error: ${errorMessage} (Status: ${errStatus})`,
     });
+
     return null;
   }
 };
@@ -625,22 +621,45 @@ export const fetchMedia = async (
   mediaId: string | undefined,
   phoneNumberId?: string,
 ) => {
-  if (!mediaId) return;
+  if (!mediaId) return null;
 
   try {
-    const response = await request.get(`/backend/chats/media/${mediaId}`, {
-      responseType: 'blob', // Get response as binary data
-      params: phoneNumberId ? {phone_number_id: phoneNumberId} : undefined,
-    });
+    let token = null;
+    let tenantID = null;
 
-    // Convert blob to Base64
-    const reader = new FileReader();
-    return new Promise((resolve, reject) => {
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(response.data);
-    });
+    const storedToken = await AsyncStorage.getItem('token');
+    if (storedToken) {
+      try {
+        token = JSON.parse(storedToken);
+      } catch (err) {
+        token = storedToken;
+      }
+    }
+    if (token) {
+      token = token.replace(/^"|"$/g, '');
+    }
+
+    const storedTenant = await AsyncStorage.getItem('tenantID');
+    if (storedTenant) {
+      tenantID = storedTenant.replace(/^"|"$/g, '');
+    }
+
+    const headers: any = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (tenantID) headers['X-Tenant-ID'] = tenantID;
+
+    const baseURL = request.defaults.baseURL || 'https://gatewayglobal.scribbleandconnect.com/api/v1';
+    let url = `${baseURL}/backend/chats/media/${mediaId}`;
+    if (phoneNumberId) {
+      url += `?phone_number_id=${phoneNumberId}`;
+    }
+
+    // Fetch binary directly with native module, bypass JS bridge corruption
+    const response = await ReactNativeBlobUtil.fetch('GET', url, headers);
+    
+    return `data:application/octet-stream;base64,${response.base64()}`;
   } catch (error) {
+    console.error('fetchMedia blob util error:', error);
     return null;
   }
 };

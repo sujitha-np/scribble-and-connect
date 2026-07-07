@@ -3,6 +3,7 @@ import {
   AppState,
   FlatList,
   Image,
+  Platform,
   RefreshControl,
   SafeAreaView,
   Text,
@@ -17,6 +18,7 @@ import {
 import homeScreenStyles from './styles';
 import {io} from 'socket.io-client';
 import Sound from 'react-native-sound';
+import {ALERT_TYPE, Toast} from 'react-native-alert-notification';
 import {Appconfig} from '../../config/config';
 import ModalStructure from './Home.component';
 import {navigate} from '../../utils/navigation';
@@ -131,11 +133,20 @@ const HomeScreen = () => {
     const socket = io(Appconfig.URL, {
       path: '/socket/', // Add the socket path as shown in web
       auth: {token: token, tenantId: tenantID},
-      transports: ['websocket', 'polling'], // Try websocket first
+      transports: ['polling', 'websocket'], // Try polling first
       upgrade: true,
-      reconnectionAttempts: 5,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
+
+    // Handle AppState changes (foreground/background reconnect)
+    const handleAppStateChange = (nextAppState: any) => {
+      if (nextAppState === 'active' && socketRef.current && !socketRef.current.connected) {
+        console.log('🔌 [Socket-Home] App returned to active state, manually reconnecting socket...');
+        socketRef.current.connect();
+      }
+    };
+    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
     socketRef.current = socket;
 
@@ -148,7 +159,9 @@ const HomeScreen = () => {
       );
     });
 
-    socket.on('connect_error', err => {});
+    socket.on('connect_error', err => {
+      console.log('Socket connect error:', err);
+    });
 
     socket.on('disconnect', reason => {});
 
@@ -164,6 +177,7 @@ const HomeScreen = () => {
         timestamp?: string;
         message?: any;
       }) => {
+        console.log('🤖 [Webhook/Chatbot Incoming Message Hit - Home]', JSON.stringify(data, null, 2));
         const {chatId, messageId, chatDetails} = data;
 
         // Deduplication: Check if we've already processed this message
@@ -197,11 +211,13 @@ const HomeScreen = () => {
 
     // Handle new chat (for completely new chats)
     socket.on('newChat', (chat: any) => {
+      console.log('🤖 [Webhook/Chatbot Incoming Chat Hit - Home]', JSON.stringify(chat, null, 2));
       dispatch(chatList.actions.prependChat(chat));
     });
 
     // Handle status change
     socket.on('statusChange', (message: any) => {
+      console.log('🤖 [Webhook/Chatbot Status Change - Home]', JSON.stringify(message, null, 2));
       dispatch(chat.actions.setStatusUpdate(true));
       dispatch(chat.actions.setChaMessagest(message));
     });
@@ -230,6 +246,7 @@ const HomeScreen = () => {
 
     return () => {
       clearInterval(healthCheckInterval);
+      appStateSubscription.remove();
       if (socketRef.current) {
         socket.off('connect');
         socket.off('connect_error');
@@ -670,7 +687,7 @@ const HomeScreen = () => {
           modal={{
             maxHeight: '40%',
             width: width * 0.7,
-            marginTop: width * 0.4,
+            marginTop: Platform.OS === 'ios' ? width * 0.61 : width * 0.5,
             marginLeft: width * 0.08,
           }}
           onBackground_Press={() => setDeptModalVisible(false)}>
@@ -706,8 +723,8 @@ const HomeScreen = () => {
           isVisible={qaModalVisible}
           modal={{
             maxHeight: '40%',
-            width: width * 0.7,
-            marginTop: width * 0.4,
+            width: width * 0.5,
+            marginTop: Platform.OS === 'ios' ? width * 0.61 : width * 0.5,
             marginLeft: width * 0.45,
           }}
           onBackground_Press={() => setQaModalVisible(false)}>

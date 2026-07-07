@@ -16,6 +16,8 @@ import {useNavigation, useRoute} from '@react-navigation/native';
 import {Arrow, Play} from '../../assets/images';
 import {fetchMedia} from '../../services/api/chatRequests';
 import RNFS from 'react-native-fs';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {BASE_URL} from '../../services/requests/request';
 
 const VideoScreen = () => {
   const navigation = useNavigation();
@@ -81,33 +83,76 @@ const VideoScreen = () => {
       data,
       'filename:',
       filename,
+      'videoUrl:',
+      videoUrl,
     );
     setIsLoading(true);
     try {
-      // Always fetch via API using the video id
-      const base64 = await fetchMedia(data, phoneNumberId);
-      console.log(
-        '🎬 fetchMedia response received, length:',
-        (base64 as string)?.length,
-      );
-      if (base64) {
-        const videoFilename = filename || 'video.mp4';
-        const path =
-          Platform.OS === 'android'
-            ? `${RNFS.CachesDirectoryPath}/${videoFilename}`
-            : `${RNFS.DocumentDirectoryPath}/${videoFilename}`;
-        const cleanBase64 = (base64 as string)
-          .replace(/^data:.*base64,/, '')
-          .replace(/\s/g, '');
+      // If the video is already a local path, play it directly
+      if (videoUrl && (videoUrl.startsWith('file://') || videoUrl.startsWith('/'))) {
+        console.log('🎬 Playing local video directly:', videoUrl);
+        setThumbnail(videoUrl);
+        setIsPlaying(true);
+        setIsLoading(false);
+        return;
+      }
 
-        console.log('🎬 Writing video to path:', path);
-        await RNFS.writeFile(path, cleanBase64, 'base64');
+      const videoFilename = filename || 'video.mp4';
+      const path =
+        Platform.OS === 'android'
+          ? `${RNFS.CachesDirectoryPath}/${videoFilename}`
+          : `${RNFS.DocumentDirectoryPath}/${videoFilename}`;
+
+      // Check if file already exists in cache to avoid downloading again
+      const fileExists = await RNFS.exists(path);
+      if (fileExists) {
+        console.log('🎬 Video file already exists in local storage:', path);
         const videoPath = `file://${path}`;
-        console.log('🎬 Video saved, playing from:', videoPath);
+        setThumbnail(videoPath);
+        setIsPlaying(true);
+        setIsLoading(false);
+        return;
+      }
+
+      let downloadUrl = '';
+      if (data) {
+        const url = `${BASE_URL}/backend/chats/media/${data}`;
+        downloadUrl = phoneNumberId ? `${url}?phone_number_id=${phoneNumberId}` : url;
+      } else if (videoUrl) {
+        downloadUrl = videoUrl;
+      } else {
+        console.error('🎬 No video ID or URL provided');
+        setIsLoading(false);
+        return;
+      }
+
+      console.log('🎬 Downloading video from:', downloadUrl, 'to:', path);
+
+      // Fetch auth headers for our backend request
+      const token = await AsyncStorage.getItem('token');
+      const tenantID = await AsyncStorage.getItem('tenantID');
+      const headers: any = {};
+      
+      if (token) {
+        headers['Authorization'] = `Bearer ${JSON.parse(token)}`;
+      }
+      if (tenantID) {
+        headers['X-Tenant-ID'] = tenantID.replace(/^"|"$/g, '');
+      }
+
+      const downloadResult = await RNFS.downloadFile({
+        fromUrl: downloadUrl,
+        toFile: path,
+        headers: headers,
+      }).promise;
+
+      if (downloadResult.statusCode === 200) {
+        const videoPath = `file://${path}`;
+        console.log('🎬 Video downloaded successfully, playing from:', videoPath);
         setThumbnail(videoPath);
         setIsPlaying(true);
       } else {
-        console.error('🎬 fetchMedia returned empty response');
+        console.error('🎬 Video download failed with status code:', downloadResult.statusCode);
       }
     } catch (error) {
       console.error('Error loading video:', error);
