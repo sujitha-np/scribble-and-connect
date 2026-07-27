@@ -33,24 +33,39 @@ function* chatListSaga(action: any) {
 
       // Handle new API response structure
       const responseData = response.data;
-      
+
       // Extract chat list - it could be in 'data' property or directly as array
       let chatArray: any[] = [];
-      
+
       if (Array.isArray(responseData)) {
         chatArray = responseData;
       } else if (responseData.data && Array.isArray(responseData.data)) {
         chatArray = responseData.data;
       } else if (responseData.chats && Array.isArray(responseData.chats)) {
         chatArray = responseData.chats;
+      } else if (responseData.chats && typeof responseData.chats === 'object') {
+        // chats may be a single chat object or an object keyed by index
+        if (responseData.chats._id) {
+          chatArray = [responseData.chats];
+        } else {
+          chatArray = Object.values(responseData.chats).filter(
+            (item: any) => item && typeof item === 'object' && item._id,
+          );
+        }
       } else if (responseData.result && Array.isArray(responseData.result)) {
         chatArray = responseData.result;
       } else {
         // If the response has numbered keys (0, 1, 2...) and other properties like pageInfo
         // Extract only the chat items (filter out pageInfo, status, etc.)
-        const excludeKeys = ['pageInfo', 'status', 'totalUnreadCount', 'message'];
-        const numericKeys = Object.keys(responseData)
-          .filter(key => !excludeKeys.includes(key) && !isNaN(Number(key)));
+        const excludeKeys = [
+          'pageInfo',
+          'status',
+          'totalUnreadCount',
+          'message',
+        ];
+        const numericKeys = Object.keys(responseData).filter(
+          key => !excludeKeys.includes(key) && !isNaN(Number(key)),
+        );
         chatArray = numericKeys.map(key => responseData[key]);
       }
 
@@ -69,24 +84,25 @@ function* chatListSaga(action: any) {
       }
 
       yield put(chatList.actions.setChatList(transformedData));
-      
+
       // Handle new pagination structure (pageInfo.hasNextPage instead of isLoadMore)
-      const totalCount = responseData.totalUnreadCount || responseData.totalChat || 0;
+      const totalCount =
+        responseData.totalUnreadCount || responseData.totalChat || 0;
       yield put(chatList.actions.setContactCount(totalCount));
-      
+
       let hasNext = false;
       if (responseData.pageInfo?.hasNextPage || responseData.isLoadMore) {
         hasNext = true;
       }
-      
+
       // Store the startCursor for "load more" functionality (API uses startCursor for next page)
       const startCursor = responseData.pageInfo?.startCursor || '';
-      
+
       console.log('📌 Pagination Info:');
       console.log('  - hasNextPage:', hasNext);
       console.log('  - startCursor:', startCursor);
       console.log('  - Current chatFilter.endCursor:', chatFilter?.endCursor);
-      
+
       yield put(
         chatList.actions.setChatFilter({
           ...chatFilter,
@@ -101,7 +117,6 @@ function* chatListSaga(action: any) {
     yield put(loader.actions.setLoader({loading: false}));
   }
 }
-
 
 // function* contactListSaga(action: any) {
 //   try {

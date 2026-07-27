@@ -17,8 +17,19 @@ import {Platform} from 'react-native';
  * @returns Axios response.
  */
 export const chatRequest = async (param: chatRequestInterface) => {
-  const {page, search, filter, cursor, departmentId, quickAssistKeyword} =
-    param;
+  const {
+    page,
+    search,
+    filter,
+    cursor,
+    departmentId,
+    quickAssistKeyword,
+    leadStatus,
+    campaignId,
+    channel,
+    socialAccountId,
+    accountId,
+  } = param;
   const params: any = {};
 
   // Use cursor for pagination if available (for loading more)
@@ -38,6 +49,21 @@ export const chatRequest = async (param: chatRequestInterface) => {
   }
   if (quickAssistKeyword) {
     params.quickAssistKeyword = quickAssistKeyword;
+  }
+  if (leadStatus) {
+    params.leadStatus = leadStatus;
+  }
+  if (campaignId) {
+    params.campaignId = campaignId;
+  }
+  if (channel) {
+    params.channel = channel;
+  }
+  if (socialAccountId) {
+    params.socialAccountId = socialAccountId;
+  }
+  if (accountId) {
+    params.accountId = accountId;
   }
 
   const response = await request
@@ -325,6 +351,9 @@ export const uploadToMetaRequest = async (
     let responseData;
     let status;
 
+    // Fix file URI for BlobUtil: remove file:// prefix for both platforms and decode URL-encoded characters
+    const cleanPath = decodeURIComponent(file.uri.replace(/^file:\/\//, ''));
+
     console.log(
       '[Media Upload] Using ReactNativeBlobUtil for reliable native multipart/form-data upload.',
     );
@@ -332,9 +361,6 @@ export const uploadToMetaRequest = async (
     const uploadUrl = `${Appconfig.BASE_URL}/backend/utils/upload-to-meta${
       phoneNumberId ? `?phone_number_id=${phoneNumberId}` : ''
     }`;
-
-    // Fix file URI for BlobUtil: remove file:// prefix for both platforms and decode URL-encoded characters
-    const cleanPath = decodeURIComponent(file.uri.replace(/^file:\/\//, ''));
 
     const fetchResponse = await ReactNativeBlobUtil.config({
       timeout: 300000,
@@ -367,7 +393,7 @@ export const uploadToMetaRequest = async (
       } catch (e) {}
       throw new Error(
         `Server returned status code ${status}. ${
-          errorText ? errorText.substring(0, 100) : ''
+          errorText ? errorText.substring(0, 1000) : ''
         }`,
       );
     }
@@ -402,7 +428,8 @@ export const uploadToMetaRequest = async (
   } catch (error: any) {
     const errStatus = error.response?.status || error.status || error.message;
     const errorData = error.response?.data || error.data || {};
-    const errorMessage = errorData?.message || error.message || 'Unknown upload error';
+    const errorMessage =
+      errorData?.message || error.message || 'Unknown upload error';
 
     console.error('[Media Upload] Error:', {
       status: errStatus,
@@ -648,7 +675,9 @@ export const fetchMedia = async (
     if (token) headers.Authorization = `Bearer ${token}`;
     if (tenantID) headers['X-Tenant-ID'] = tenantID;
 
-    const baseURL = request.defaults.baseURL || 'https://gatewayglobal.scribbleandconnect.com/api/v1';
+    const baseURL =
+      request.defaults.baseURL ||
+      'https://gatewayglobal.scribbleandconnect.com/api/v1';
     let url = `${baseURL}/backend/chats/media/${mediaId}`;
     if (phoneNumberId) {
       url += `?phone_number_id=${phoneNumberId}`;
@@ -656,7 +685,7 @@ export const fetchMedia = async (
 
     // Fetch binary directly with native module, bypass JS bridge corruption
     const response = await ReactNativeBlobUtil.fetch('GET', url, headers);
-    
+
     return `data:application/octet-stream;base64,${response.base64()}`;
   } catch (error) {
     console.error('fetchMedia blob util error:', error);

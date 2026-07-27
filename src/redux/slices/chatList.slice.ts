@@ -18,6 +18,20 @@ interface DataItem {
   chat: any;
   messageCount: number;
 }
+
+const sortChatsByPinned = (data: any[]) => {
+  if (!Array.isArray(data)) return;
+  data.sort((a: any, b: any) => {
+    const aPinned = a?.chat?.isPinned || false;
+    const bPinned = b?.chat?.isPinned || false;
+    if (aPinned && !bPinned) return -1;
+    if (!aPinned && bPinned) return 1;
+
+    const aTime = a?.chat?.last_message_at ? new Date(a.chat.last_message_at).getTime() : 0;
+    const bTime = b?.chat?.last_message_at ? new Date(b.chat.last_message_at).getTime() : 0;
+    return bTime - aTime;
+  });
+};
 const initialState = {
   data: [
     {
@@ -44,6 +58,11 @@ const initialState = {
     endCursor: '', // For cursor-based pagination
     departmentId: '',
     quickAssistKeyword: '',
+    leadStatus: '',
+    campaignId: '',
+    channel: '',
+    socialAccountId: '',
+    accountId: '',
   },
   buisnessProfile: {
     data: [],
@@ -62,6 +81,7 @@ const addContact = (state: any, action: PayloadAction<any>) => state;
 // const fetchChatList = (state: any, action: PayloadAction<any>) => state;
 const setChatList = (state: any, action: any) => {
   state.data = [...state.data, ...action.payload];
+  sortChatsByPinned(state.data);
   state.loader = false;
 
   return state;
@@ -120,6 +140,7 @@ const prependChat = (state: any, action: PayloadAction<any>) => {
     };
     state.data.unshift(newChatItem);
   }
+  sortChatsByPinned(state.data);
 };
 
 const setChatListFilter = (state: any, action: any) => {
@@ -154,6 +175,72 @@ const setBuissnessProfileDetails = (state: any, action: any) => {
   return state;
 };
 
+const toggleChatPinLocal = (state: any, action: any) => {
+  const idx = state.data.findIndex(
+    (item: any) => item?.chat?._id === action.payload.chatId,
+  );
+  if (idx !== -1) {
+    state.data[idx].chat.isPinned = !state.data[idx].chat.isPinned;
+    sortChatsByPinned(state.data);
+  }
+  return state;
+};
+
+const toggleChatStarLocal = (state: any, action: any) => {
+  const idx = state.data.findIndex(
+    (item: any) => item?.chat?._id === action.payload.chatId,
+  );
+  if (idx !== -1) {
+    state.data[idx].chat.isStarred = !state.data[idx].chat.isStarred;
+  }
+  return state;
+};
+
+const updateChatLeadInfo = (state: any, action: any) => {
+  const { chatId, leadInfo } = action.payload;
+  const idx = state.data.findIndex(
+    (item: any) => item?.chat?._id === chatId,
+  );
+  if (idx !== -1) {
+    if (state.data[idx].chat) {
+      state.data[idx].chat.leadInfo = leadInfo;
+    } else {
+      state.data[idx].leadInfo = leadInfo;
+    }
+  }
+  return state;
+};
+
+const updateChatBlockInfo = (state: any, action: any) => {
+  const { chatId, isBlocked } = action.payload;
+  const idx = state.data.findIndex(
+    (item: any) => item?.chat?._id === chatId,
+  );
+  if (idx !== -1) {
+    if (state.data[idx].chat) {
+      state.data[idx].chat.isBlocked = isBlocked;
+    } else {
+      state.data[idx].isBlocked = isBlocked;
+    }
+  }
+  return state;
+};
+
+const updateChatAssignmentInfo = (state: any, action: any) => {
+  const { chatId, assignedTo } = action.payload;
+  const idx = state.data.findIndex(
+    (item: any) => item?.chat?._id === chatId,
+  );
+  if (idx !== -1) {
+    if (state.data[idx].chat) {
+      state.data[idx].chat.assignedTo = assignedTo;
+    } else {
+      state.data[idx].assignedTo = assignedTo;
+    }
+  }
+  return state;
+};
+
 const chatList = createSlice({
   name: 'chatList',
   initialState,
@@ -172,6 +259,11 @@ const chatList = createSlice({
     setBuissnessProfileDetails,
     fetchNewChat,
     setNewChat,
+    toggleChatPinLocal,
+    toggleChatStarLocal,
+    updateChatLeadInfo,
+    updateChatBlockInfo,
+    updateChatAssignmentInfo,
   },
 });
 

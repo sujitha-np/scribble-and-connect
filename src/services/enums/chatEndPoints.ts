@@ -23,4 +23,5 @@ export enum chatEndPoints {
   keywords = '/backend/keywords',
   toggleChatStatus = '/backend/chats/toggle-chat-status',
   reminders = '/backend/reminders',
+  campaigns = '/backend/chats/campaigns',
 }

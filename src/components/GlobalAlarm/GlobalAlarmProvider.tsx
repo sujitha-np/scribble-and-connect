@@ -3,8 +3,11 @@ import {Text, TouchableOpacity, View} from 'react-native';
 import Modal from 'react-native-modal';
 import Sound from 'react-native-sound';
 import {useDispatch, useSelector} from 'react-redux';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {chat} from '../../redux/slices/chat.slice';
 import {RootState} from '../../redux/store/rootReducer';
+import {navigate} from '../../utils/navigation';
+import {authStackEnum} from '../../enums/route.enums';
 import {
   deleteReminderRequest,
   getRemindersRequest,
@@ -27,20 +30,31 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
   );
 
   const [apiReminders, setApiReminders] = useState<any[]>([]);
+  const [localReminders, setLocalReminders] = useState<any[]>([]);
   const [alarmModal, setAlarmModal] = useState(false);
   const [alarmReminder, setAlarmReminder] = useState<any>(null);
   const alarmSoundRef = useRef<any>(null);
   // IDs already ringing — prevent re-trigger on next tick
   const ringingIds = useRef<Set<string>>(new Set());
 
-  // Merge Redux + API reminders (deduplicate by _id)
+  // Merge Redux + API + locally-stored reminders (deduplicate by id)
   const allReminders = React.useMemo(() => {
     const map = new Map<string, any>();
-    [...reduxReminders, ...apiReminders].forEach(r => {
-      if (r?._id) map.set(r._id, r);
+    [...reduxReminders, ...apiReminders, ...localReminders].forEach(r => {
+      if (!r) return;
+      const id = r._id || r.id;
+      if (id) {
+        map.set(id, {
+          ...r,
+          _id: id,
+          content: r.content || r.text,
+          reminderTime: r.reminderTime || r.time,
+          chatData: r.chatData || r.chat,
+        });
+      }
     });
     return Array.from(map.values());
-  }, [reduxReminders, apiReminders]);
+  }, [reduxReminders, apiReminders, localReminders]);
 
   // Fetch all reminders from API (no chatId = all) every 60 s
   const loadReminders = async () => {
@@ -53,9 +67,35 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
     }
   };
 
+  // Fetch all locally-stored profile reminders from AsyncStorage
+  const loadLocalReminders = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const reminderKeys = keys.filter((k: string) =>
+        k.startsWith('reminders_'),
+      );
+      const values = await AsyncStorage.multiGet(reminderKeys);
+      const merged: any[] = [];
+      values.forEach(([key, raw]) => {
+        if (!raw) return;
+        const chatId = key.replace('reminders_', '');
+        const list: any[] = JSON.parse(raw);
+        if (!Array.isArray(list)) return;
+        list.forEach(r => merged.push({...r, chatId}));
+      });
+      setLocalReminders(merged);
+    } catch (_) {
+      // silently ignore
+    }
+  };
+
   useEffect(() => {
     loadReminders();
-    const fetchInterval = setInterval(loadReminders, 60000);
+    loadLocalReminders();
+    const fetchInterval = setInterval(() => {
+      loadReminders();
+      loadLocalReminders();
+    }, 60000);
     return () => clearInterval(fetchInterval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -64,11 +104,11 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
   useEffect(() => {
     const checkInterval = setInterval(() => {
       const now = new Date();
-      const due = allReminders.find(
-        (r: any) =>
-          new Date(r.reminderTime) <= now &&
-          !ringingIds.current.has(r._id),
-      );
+      const due = allReminders.find((r: any) => {
+        const target = new Date(r.reminderTime).getTime();
+        const diff = now.getTime() - target;
+        return diff >= 0 && diff < 60000 && !ringingIds.current.has(r._id);
+      });
       if (due) {
         ringingIds.current.add(due._id);
         Sound.setCategory('Playback');
@@ -97,15 +137,43 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
   const handleStop = async () => {
     stopSound();
     if (alarmReminder?._id) {
-      try {
-        await deleteReminderRequest(alarmReminder._id);
-      } catch (_) {}
-      dispatch(chat.actions.deleteReminder(alarmReminder._id as any));
-      // Keep ID in ringingIds so it never re-triggers even if Redux/API is stale
-      setApiReminders(prev => prev.filter((r: any) => r._id !== alarmReminder._id));
+      // Only delete from the API/Redux if this is not a local AsyncStorage reminder
+      if (!alarmReminder.chatId) {
+        try {
+          await deleteReminderRequest(alarmReminder._id);
+        } catch (_) {}
+        dispatch(chat.actions.deleteReminder(alarmReminder._id as any));
+      }
+      setApiReminders(prev =>
+        prev.filter((r: any) => r._id !== alarmReminder._id),
+      );
+
+      // Remove from AsyncStorage if it is a local reminder
+      if (alarmReminder.chatId) {
+        try {
+          const key = `reminders_${alarmReminder.chatId}`;
+          const raw = await AsyncStorage.getItem(key);
+          if (raw) {
+            const list: any[] = JSON.parse(raw);
+            const updated = list.filter((r: any) => r.id !== alarmReminder._id);
+            await AsyncStorage.setItem(key, JSON.stringify(updated));
+          }
+        } catch (_) {}
+      }
+      setLocalReminders(prev =>
+        prev.filter((r: any) => r._id !== alarmReminder._id),
+      );
     }
     setAlarmModal(false);
     setAlarmReminder(null);
+  };
+
+  const handleViewChat = async () => {
+    const chatData = alarmReminder?.chatData;
+    await handleStop();
+    if (chatData) {
+      navigate(authStackEnum.CHAT, {key: chatData});
+    }
   };
 
   return (
@@ -173,7 +241,26 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
             </Text>
           ) : null}
 
-          {/* Stop Alarm */}
+          {/* View Chat */}
+          {alarmReminder?.chatData ? (
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#2E86AB',
+                borderRadius: 25,
+                paddingHorizontal: 40,
+                paddingVertical: 13,
+                width: '100%',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}
+              onPress={handleViewChat}>
+              <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}}>
+                💬 View Chat
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {/* Dismiss */}
           <TouchableOpacity
             style={{
               backgroundColor: '#C0392B',
@@ -185,7 +272,7 @@ const GlobalAlarmProvider: React.FC<{children: React.ReactNode}> = ({
             }}
             onPress={handleStop}>
             <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}}>
-              🛑  Stop Alarm
+              ✕ Dismiss
             </Text>
           </TouchableOpacity>
         </View>

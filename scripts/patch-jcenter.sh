@@ -103,3 +103,29 @@ try:
 except Exception as e:
     print('Failed to patch react-native-sound:', e)
 "
+
+# Patch react-native-screens preprocessor version check to support React Native 0.78 when building without frameworks
+echo "Patching react-native-screens version check on iOS..."
+python3 -c "
+file_path = 'node_modules/react-native-screens/ios/utils/RNSDefines.h'
+try:
+    with open(file_path, 'r') as f:
+        content = f.read()
+
+    old_target = '#if defined __has_include\n#if __has_include(<React-RCTAppDelegate/RCTReactNativeFactory.h>) ||\\\\\n    __has_include(<React_RCTAppDelegate/RCTReactNativeFactory.h>) // added in 78; underscore is used in dynamic frameworks\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 0\n#else\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 1\n#endif\n#else\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 \\\\\n  1 // Wild guess, close eyes and hope for the best.\n#endif'
+
+    new_target = '#if defined(REACT_NATIVE_MINOR_VERSION) && REACT_NATIVE_MINOR_VERSION >= 78\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 0\n#else\n#if defined __has_include\n#if __has_include(<React-RCTAppDelegate/RCTReactNativeFactory.h>) ||\\\\\n    __has_include(<React_RCTAppDelegate/RCTReactNativeFactory.h>) // added in 78; underscore is used in dynamic frameworks\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 0\n#else\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 1\n#endif\n#else\n#define RNS_REACT_NATIVE_VERSION_MINOR_BELOW_78 \\\\\n  1 // Wild guess, close eyes and hope for the best.\n#endif\n#endif'
+
+    if old_target in content:
+        content = content.replace(old_target, new_target)
+        with open(file_path, 'w') as f:
+            f.write(content)
+        print('✅ react-native-screens patched successfully!')
+    elif 'REACT_NATIVE_MINOR_VERSION' in content:
+        print('react-native-screens already patched.')
+    else:
+        print('react-native-screens structure differs or file not found.')
+except Exception as e:
+    print('Failed to patch react-native-screens:', e)
+"
+

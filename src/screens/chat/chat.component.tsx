@@ -1416,15 +1416,52 @@ export const LocationMap: React.FC<LocationMapProps> = ({
           width: '100%',
           borderRadius: 12,
           overflow: 'hidden',
+          backgroundColor: '#e8edf0',
         },
         style,
       ]}
       onPress={openMap}>
+      {/* Background Placeholder View - Visible while loading or if rendering fails */}
+      <View
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: '#e8edf0',
+          paddingBottom: 20, // offset for the bottom caption
+        }}>
+        <Text style={{fontSize: 28, marginBottom: 4}}>📍</Text>
+        <Text style={{color: '#7a8b99', fontSize: 12, fontWeight: '500'}}>
+          Loading Map...
+        </Text>
+      </View>
+
       <WebView
+        originWhitelist={['*']}
         source={{html: htmlContent}}
-        style={{flex: 1}}
+        style={{flex: 1, backgroundColor: 'transparent'}}
+        opaque={false}
         scrollEnabled={false}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
       />
+
+      {/* Bottom Caption Overlay */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.55)',
+          paddingVertical: 6,
+          paddingHorizontal: 10,
+          alignItems: 'center',
+        }}>
+        <Text style={{color: '#fff', fontSize: 11, fontWeight: '600'}}>
+          Tap to open in Google Maps
+        </Text>
+      </View>
     </TouchableOpacity>
   );
 };

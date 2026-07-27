@@ -6699,6 +6699,16 @@ react-native-video@^6.0.0:
   resolved "https://registry.npmjs.org/react-native-video/-/react-native-video-6.18.0.tgz"
   integrity sha512-9BjAtAh1uGq6h/GNCCh5yzb/iI9qJHuflwNGExyhoUxbhPD1s+15h+CdpJ2MKKJTXw6J7w+nQOp1Ywa54R8w7Q==
 
+react-native-waveform-player@^1.0.3:
+  version "1.0.3"
+  resolved "https://registry.npmjs.org/react-native-waveform-player/-/react-native-waveform-player-1.0.3.tgz"
+  integrity sha512-OSoz+ecPAaY1uXYsY2MZ9MrsICFIm823VSewgskzBJ2TRPBZkfQRYG5UQaXC8qw5k6AmcULjsmwnCCTXa0Q4UQ==
+
+react-native-waveform-recorder@^1.0.1:
+  version "1.0.1"
+  resolved "https://registry.npmjs.org/react-native-waveform-recorder/-/react-native-waveform-recorder-1.0.1.tgz"
+  integrity sha512-W1ktK9WV7qjH//qAG0MQ94ETPifLVA4GOrlxgcsjSrp8HgDYWxpCOP3unANQigToIS9wAC9B9NU8xJmodG1DIA==
+
 react-native-webview@^13.16.0:
   version "13.16.0"
   resolved "https://registry.npmjs.org/react-native-webview/-/react-native-webview-13.16.0.tgz"

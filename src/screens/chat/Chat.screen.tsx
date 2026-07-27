@@ -2102,13 +2102,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import AudioRecorderPlayer, {
-  AudioSourceAndroidType,
-  OutputFormatAndroidType,
-  AudioEncoderAndroidType,
-  AVEncoderAudioQualityIOSType,
-  AudioSet,
-} from 'react-native-audio-recorder-player';
+import {
+  WaveformRecorderView,
+  type WaveformRecorderViewRef,
+} from 'react-native-waveform-recorder';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import InputField from '../../components/TextInput/TextInput.component';
 import Cancel from '../../assets/images/icons/ArrowIcon';
@@ -2134,6 +2131,8 @@ interface keyItems {
   _id: string;
   phone_number: string;
   last_msg_received_at: string;
+  phone_number_id?: string;
+  accountId?: string;
 }
 interface ReplayItem {
   id?: string;
@@ -2220,23 +2219,23 @@ const ChatScreen = () => {
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordTime, setRecordTime] = useState('00:00');
-  const audioRecorderPlayer = AudioRecorderPlayer;
+  const recorderRef = useRef<WaveformRecorderViewRef>(null);
+  const recordIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const isCancelledRef = useRef<boolean>(false);
 
   useEffect(() => {
-    try {
-      audioRecorderPlayer.stopRecorder().catch(() => {});
-    } catch (e) {}
-
     return () => {
+      if (recordIntervalRef.current) {
+        clearInterval(recordIntervalRef.current);
+      }
       try {
-        audioRecorderPlayer.stopRecorder().catch(() => {});
-        audioRecorderPlayer.removeRecordBackListener();
         Sound.setCategory('Playback', true);
       } catch (err) {
-        console.warn('Audio recorder cleanup failed:', err);
+        console.warn('Audio session cleanup failed:', err);
       }
     };
-  }, [audioRecorderPlayer]);
+  }, []);
 
   const onStartRecord = async () => {
     try {
@@ -2258,59 +2257,115 @@ const ChatScreen = () => {
 
       setIsRecording(true);
       setRecordTime('00:00');
+      isCancelledRef.current = false;
 
-      const path = Platform.select({
-        ios: 'hello.m4a',
-        android: `${RNFS.CachesDirectoryPath}/sound.mp4`,
-      });
-
-      const audioSet: AudioSet = {
-        AudioSourceAndroid: AudioSourceAndroidType.MIC,
-        OutputFormatAndroid: OutputFormatAndroidType.MPEG_4,
-        AudioEncoderAndroid: AudioEncoderAndroidType.AAC,
-        AudioSamplingRate: 16000,
-        AudioEncodingBitRate: 32000,
-        AudioChannels: 1,
-        AVFormatIDKeyIOS: 'aac',
-        AVSampleRateKeyIOS: 16000,
-        AVNumberOfChannelsKeyIOS: 1,
-        AVEncoderAudioQualityKeyIOS: AVEncoderAudioQualityIOSType.high,
-      };
-
-      const result = await audioRecorderPlayer.startRecorder(path, audioSet);
-      audioRecorderPlayer.addRecordBackListener((e: any) => {
-        const secs = Math.floor(e.currentPosition / 1000);
-        const mm = Math.floor(secs / 60).toString().padStart(2, '0');
-        const ss = (secs % 60).toString().padStart(2, '0');
+      // Start precise JS timer
+      startTimeRef.current = Date.now();
+      recordIntervalRef.current = setInterval(() => {
+        const elapsedSecs = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        const mm = Math.floor(elapsedSecs / 60).toString().padStart(2, '0');
+        const ss = (elapsedSecs % 60).toString().padStart(2, '0');
         setRecordTime(`${mm}:${ss}`);
-      });
-      console.log('Recording started, path:', result);
+      }, 1000);
+
+      // Trigger native start on next tick
+      setTimeout(() => {
+        recorderRef.current?.start();
+      }, 150);
+
+      console.log('Recording started');
     } catch (err) {
       console.error('Failed to start recording:', err);
       setIsRecording(false);
+      if (recordIntervalRef.current) {
+        clearInterval(recordIntervalRef.current);
+        recordIntervalRef.current = null;
+      }
     }
   };
 
   const onStopRecord = async () => {
     try {
-      const resultPath = await audioRecorderPlayer.stopRecorder();
-      audioRecorderPlayer.removeRecordBackListener();
+      if (recordIntervalRef.current) {
+        clearInterval(recordIntervalRef.current);
+        recordIntervalRef.current = null;
+      }
+      isCancelledRef.current = false;
+      recorderRef.current?.stop();
+    } catch (err) {
+      console.error('Failed to stop recording:', err);
+      setIsRecording(false);
+    }
+  };
+
+  const onCancelRecord = async () => {
+    try {
+      if (recordIntervalRef.current) {
+        clearInterval(recordIntervalRef.current);
+        recordIntervalRef.current = null;
+      }
+      isCancelledRef.current = true;
+      recorderRef.current?.stop();
       setIsRecording(false);
       setRecordTime('00:00');
-      
-      // Reset audio category to playback after recording stops
-      try {
-        Sound.setCategory('Playback', true);
-      } catch (e) {
-        console.warn('Failed to reset audio session category after stopping record:', e);
+      console.log('Recording cancelled');
+    } catch (err) {
+      console.error('Failed to cancel recording:', err);
+      setIsRecording(false);
+    }
+  };
+
+  const handleRecordingComplete = async (e: any) => {
+    // Reset audio category to playback after recording stops
+    try {
+      Sound.setCategory('Playback', true);
+    } catch (err) {
+      console.warn('Failed to reset audio session category after stopping record:', err);
+    }
+
+    if (isCancelledRef.current) {
+      isCancelledRef.current = false;
+      setIsRecording(false);
+      setRecordTime('00:00');
+      if (e.uri) {
+        try {
+          const pathWithoutPrefix = e.uri.replace('file://', '');
+          const exists = await RNFS.exists(pathWithoutPrefix);
+          if (exists) {
+            await RNFS.unlink(pathWithoutPrefix);
+          }
+        } catch (err) {
+          console.warn('Failed to delete cancelled recording file:', err);
+        }
       }
+      return;
+    }
 
-      console.log('Recording stopped, path:', resultPath);
+    const resultPath = e.uri;
+    console.log('Recording stopped, path:', resultPath);
 
-      if (resultPath) {
-        const fileUri = resultPath.startsWith('file://') ? resultPath : `file://${resultPath}`;
-        const extension = resultPath.split('.').pop() || 'm4a';
-        const fileName = `voice_${Date.now()}.${extension}`;
+    if (resultPath) {
+      const sourcePath = resultPath.startsWith('file://') ? resultPath.replace('file://', '') : resultPath;
+      const tempFileName = `voice_temp_${Date.now()}.mp4`;
+      const tempPath = `${RNFS.CachesDirectoryPath}/${tempFileName}`;
+
+      try {
+        const sourceExists = await RNFS.exists(sourcePath);
+        if (!sourceExists) {
+          console.error('Source recording file does not exist:', sourcePath);
+          return;
+        }
+
+        // Copy to safe temp file before unmounting/deleting the view
+        await RNFS.copyFile(sourcePath, tempPath);
+        console.log('Successfully copied recorded file to safe temp path:', tempPath);
+
+        // Safe to unmount the recorder view now that the file is copied to a persistent temp location!
+        setIsRecording(false);
+        setRecordTime('00:00');
+
+        const fileUri = `file://${tempPath}`;
+        const fileName = `voice_${Date.now()}.mp4`;
 
         const isSocketConnected = await waitForSocketConnection();
         if (!isSocketConnected) {
@@ -2319,6 +2374,7 @@ const ChatScreen = () => {
             title: 'Connection Error',
             textBody: 'Please check your connection.',
           });
+          await RNFS.unlink(tempPath).catch(() => {});
           return;
         }
         const socket = socketRef.current;
@@ -2330,13 +2386,7 @@ const ChatScreen = () => {
         };
 
         const phoneNumberId = key?.phone_number_id || key?.accountId;
-
         setSending(true);
-        
-        Toast.show({
-          type: ALERT_TYPE.INFO,
-          title: 'Uploading audio...',
-        });
 
         const uploadedMediaId = await uploadToMetaRequest(
           fileToUpload,
@@ -2350,6 +2400,7 @@ const ChatScreen = () => {
             textBody: 'Failed to upload audio to Meta.',
           });
           setSending(false);
+          await RNFS.unlink(tempPath).catch(() => {});
           return;
         }
 
@@ -2372,81 +2423,49 @@ const ChatScreen = () => {
 
         socket.emit('message:send', audioPayload, (res: any) => {
           setSending(false);
-          console.log('🎙️ [AUDIO SEND] Socket response:', JSON.stringify(res, null, 2));
           if (!res || !res.success) {
             Toast.show({
               type: ALERT_TYPE.DANGER,
               title: 'Send Failed',
               textBody: 'Audio message failed to send.',
             });
+            RNFS.unlink(tempPath).catch(() => {});
           } else {
             console.log('✅ [AUDIO SEND] Socket send success!');
-            
             if (replYFlag) {
               seReplayFlag(false);
             }
-            
             const messageData = res.data;
             if (messageData && messageData._id) {
-              if (resultPath) {
-                const extension = resultPath.split('.').pop() || 'mp4';
-                const localFileName = `${messageData._id}.${extension}`;
-                const localPath = `${RNFS.CachesDirectoryPath}/${localFileName}`;
-                const sourcePath = resultPath.startsWith('file://') ? resultPath.replace('file://', '') : resultPath;
-                const destPath = localPath.startsWith('file://') ? localPath.replace('file://', '') : localPath;
-                
-                RNFS.copyFile(sourcePath, destPath)
-                  .then(() => {
-                    console.log('🎙️ [AUDIO SEND] Copied recorded audio to local cache:', destPath);
-                    dispatch(chat.actions.setChatFlag(true));
-                    dispatch(chat.actions.setChaMessagest(messageData));
-                  })
-                  .catch(err => {
-                    console.error('🎙️ [AUDIO SEND] Failed to copy recorded audio to local cache:', err);
-                    dispatch(chat.actions.setChatFlag(true));
-                    dispatch(chat.actions.setChaMessagest(messageData));
-                  });
-              } else {
-                dispatch(chat.actions.setChatFlag(true));
-                dispatch(chat.actions.setChaMessagest(messageData));
-              }
+              const localFileName = `${messageData._id}.mp4`;
+              const localPath = `${RNFS.CachesDirectoryPath}/${localFileName}`;
+              const destPath = localPath.startsWith('file://') ? localPath.replace('file://', '') : localPath;
+
+              RNFS.copyFile(tempPath, destPath)
+                .then(() => {
+                  console.log('🎙️ [AUDIO SEND] Copied recorded audio to local cache:', destPath);
+                  dispatch(chat.actions.setChatFlag(true));
+                  dispatch(chat.actions.setChaMessagest(messageData));
+                  RNFS.unlink(tempPath).catch(() => {});
+                })
+                .catch(err => {
+                  console.error('🎙️ [AUDIO SEND] Failed to copy recorded audio to local cache:', err);
+                  dispatch(chat.actions.setChatFlag(true));
+                  dispatch(chat.actions.setChaMessagest(messageData));
+                  RNFS.unlink(tempPath).catch(() => {});
+                });
+            } else {
+              dispatch(chat.actions.setChatFlag(true));
+              dispatch(chat.actions.setChaMessagest(messageData));
+              RNFS.unlink(tempPath).catch(() => {});
             }
           }
         });
+      } catch (err) {
+        console.error('Failed to process and send audio:', err);
+        setSending(false);
+        await RNFS.unlink(tempPath).catch(() => {});
       }
-    } catch (err) {
-      console.error('Failed to stop recording and send:', err);
-      setIsRecording(false);
-      setSending(false);
-    }
-  };
-
-  const onCancelRecord = async () => {
-    try {
-      const resultPath = await audioRecorderPlayer.stopRecorder();
-      audioRecorderPlayer.removeRecordBackListener();
-      setIsRecording(false);
-      setRecordTime('00:00');
-      
-      // Reset audio category to playback after recording cancelled
-      try {
-        Sound.setCategory('Playback', true);
-      } catch (e) {
-        console.warn('Failed to reset audio session category after cancelling record:', e);
-      }
-
-      console.log('Recording cancelled');
-
-      if (resultPath) {
-        const pathWithoutPrefix = resultPath.replace('file://', '');
-        const exists = await RNFS.exists(pathWithoutPrefix);
-        if (exists) {
-          await RNFS.unlink(pathWithoutPrefix);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to cancel recording:', err);
-      setIsRecording(false);
     }
   };
   const handleThumbnailReady = (thumbnail: string, messageId: any) => {
@@ -4023,10 +4042,18 @@ const ChatScreen = () => {
                     <TouchableOpacity onPress={onCancelRecord} style={{ padding: 5 }}>
                       <Icon name="trash-can-outline" size={24} color="#ff3333" />
                     </TouchableOpacity>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ff3333', marginRight: 8 }} />
-                      <Text style={{ color: theme.DARK, fontSize: 14, fontFamily: C.font.Medium }}>
-                        Recording {recordTime}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginHorizontal: 8 }}>
+                      <WaveformRecorderView
+                        ref={recorderRef}
+                        style={{ height: 40, flex: 1 }}
+                        playedBarColor={theme.BUTTON_COLOR}
+                        unplayedBarColor={theme.GARY || '#cccccc'}
+                        showBackground={false}
+                        showTime={false}
+                        onComplete={handleRecordingComplete}
+                      />
+                      <Text style={{ color: theme.DARK, fontSize: 14, fontFamily: C.font.Medium, marginLeft: 8 }}>
+                        {recordTime}
                       </Text>
                     </View>
                     <TouchableOpacity onPress={onStopRecord} style={{ backgroundColor: theme.BUTTON_COLOR, padding: 6, borderRadius: 20 }}>
@@ -4052,11 +4079,11 @@ const ChatScreen = () => {
                       }
                       style={[styles.input, { flex: 1 }]}
                     />
-                    {/* {!key?.isBlocked && !isChatEnable && (
+                    {!key?.isBlocked && !isChatEnable && (
                       <TouchableOpacity onPress={onStartRecord} style={{ paddingHorizontal: 8 }}>
                         <Icon name="microphone" size={24} color={theme.GARY} />
                       </TouchableOpacity>
-                    )} */}
+                    )}
                   </>
                 )}
               </View>

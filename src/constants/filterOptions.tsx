@@ -119,13 +119,21 @@ export const filterOptions = [
   {
     item: 'All',
   },
-
   {
     item: 'Unread',
   },
-  // {
-  //   item: 'Block',
-  // },
+  {
+    item: 'Open',
+  },
+  {
+    item: 'Starred',
+  },
+  {
+    item: 'Ad Clicks',
+  },
+  {
+    item: 'Assigned',
+  },
 ];
 
 export const themeOptions = [

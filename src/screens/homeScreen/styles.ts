@@ -158,8 +158,14 @@ const homeScreenStyles = (colors: any) => {
       marginBottom: width * 0.025,
       paddingHorizontal: 8,
     },
+    filterRowScroll: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 8,
+      paddingRight: 16,
+    },
     deptSelector: {
-      flex: 1,
+      width: width * 0.42,
       borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.ASH || '#d0d0d0',

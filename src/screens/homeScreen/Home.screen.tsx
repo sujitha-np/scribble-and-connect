@@ -6,9 +6,11 @@ import {
   Platform,
   RefreshControl,
   SafeAreaView,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
+  Dimensions,
 } from 'react-native';
 import {
   detectKeyboardActive,
@@ -43,6 +45,7 @@ import {Switch} from 'react-native-switch';
 import {C} from '../../constants';
 import departmentSlice from '../../redux/slices/department.slice';
 import quickAssistSlice from '../../redux/slices/quickAssist.slice';
+import {request} from '../../services/requests/request';
 const HomeScreen = () => {
   const {isConnected} = useUtility();
   const dispatch = useDispatch();
@@ -61,6 +64,46 @@ const HomeScreen = () => {
   const [selectedDeptName, setSelectedDeptName] = useState('All departments');
   const [qaModalVisible, setQaModalVisible] = useState(false);
   const [selectedKeyword, setSelectedKeyword] = useState('');
+  const [leadStatusModalVisible, setLeadStatusModalVisible] = useState(false);
+  const [selectedLeadStatus, setSelectedLeadStatus] = useState('all');
+  const [selectedLeadStatusName, setSelectedLeadStatusName] =
+    useState('All Chats');
+  const [campaignModalVisible, setCampaignModalVisible] = useState(false);
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
+  const [selectedCampaignName, setSelectedCampaignName] =
+    useState('All campaigns');
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [channelModalVisible, setChannelModalVisible] = useState(false);
+  const [selectedChannel, setSelectedChannel] = useState('all');
+  const [selectedChannelName, setSelectedChannelName] =
+    useState('All channels');
+  const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [selectedSocialAccountId, setSelectedSocialAccountId] = useState('all');
+  const [selectedAccountId, setSelectedAccountId] = useState('');
+  const [selectedAccountName, setSelectedAccountName] = useState(
+    'All connected accounts',
+  );
+  const [socialAccounts, setSocialAccounts] = useState<any[]>([]);
+  const [chatActionModalVisible, setChatActionModalVisible] = useState(false);
+  const [selectedActionChat, setSelectedActionChat] = useState<any>(null);
+  const [menuY, setMenuY] = useState(0);
+
+  const channels = [
+    {name: 'All channels', value: 'all'},
+    {name: 'WhatsApp', value: 'whatsapp'},
+    {name: 'Facebook Messenger', value: 'messenger'},
+    {name: 'Instagram', value: 'instagram'},
+  ];
+
+  const leadStatuses = [
+    'No Lead',
+    'New',
+    'Contacted',
+    'Qualified',
+    'Proposal Sent',
+    'Won',
+    'Lost',
+  ];
   const socketRef = useRef<any>(null);
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -93,6 +136,31 @@ const HomeScreen = () => {
   useEffect(() => {
     dispatch(departmentSlice.actions.fetchDepartments());
     dispatch(quickAssistSlice.actions.fetchKeywords());
+
+    const fetchCampaigns = async () => {
+      try {
+        const res = await request.get('/backend/chats/campaigns');
+        if (res && res.status === 200 && res.data && res.data.campaigns) {
+          setCampaigns(res.data.campaigns);
+        }
+      } catch (error) {
+        console.log('Error fetching campaigns:', error);
+      }
+    };
+
+    const fetchSocialAccounts = async () => {
+      try {
+        const res = await request.get('/backend/social-accounts');
+        if (res && res.status === 200 && res.data && res.data.data) {
+          setSocialAccounts(res.data.data);
+        }
+      } catch (error) {
+        console.log('Error fetching social accounts:', error);
+      }
+    };
+
+    fetchCampaigns();
+    fetchSocialAccounts();
   }, []);
 
   useEffect(() => {
@@ -111,6 +179,13 @@ const HomeScreen = () => {
       hasNextPage: false,
       search: searchQuery || '',
       filter: chatFilter?.filter || '',
+      departmentId: chatFilter?.departmentId || '',
+      quickAssistKeyword: chatFilter?.quickAssistKeyword || '',
+      leadStatus: chatFilter?.leadStatus || '',
+      campaignId: chatFilter?.campaignId || '',
+      channel: chatFilter?.channel || '',
+      socialAccountId: chatFilter?.socialAccountId || '',
+      accountId: chatFilter?.accountId || '',
     };
 
     dispatch(chatList.actions.setEmptyChatList({data: []}));
@@ -141,12 +216,21 @@ const HomeScreen = () => {
 
     // Handle AppState changes (foreground/background reconnect)
     const handleAppStateChange = (nextAppState: any) => {
-      if (nextAppState === 'active' && socketRef.current && !socketRef.current.connected) {
-        console.log('🔌 [Socket-Home] App returned to active state, manually reconnecting socket...');
+      if (
+        nextAppState === 'active' &&
+        socketRef.current &&
+        !socketRef.current.connected
+      ) {
+        console.log(
+          '🔌 [Socket-Home] App returned to active state, manually reconnecting socket...',
+        );
         socketRef.current.connect();
       }
     };
-    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      handleAppStateChange,
+    );
 
     socketRef.current = socket;
 
@@ -177,7 +261,10 @@ const HomeScreen = () => {
         timestamp?: string;
         message?: any;
       }) => {
-        console.log('🤖 [Webhook/Chatbot Incoming Message Hit - Home]', JSON.stringify(data, null, 2));
+        console.log(
+          '🤖 [Webhook/Chatbot Incoming Message Hit - Home]',
+          JSON.stringify(data, null, 2),
+        );
         const {chatId, messageId, chatDetails} = data;
 
         // Deduplication: Check if we've already processed this message
@@ -211,13 +298,19 @@ const HomeScreen = () => {
 
     // Handle new chat (for completely new chats)
     socket.on('newChat', (chat: any) => {
-      console.log('🤖 [Webhook/Chatbot Incoming Chat Hit - Home]', JSON.stringify(chat, null, 2));
+      console.log(
+        '🤖 [Webhook/Chatbot Incoming Chat Hit - Home]',
+        JSON.stringify(chat, null, 2),
+      );
       dispatch(chatList.actions.prependChat(chat));
     });
 
     // Handle status change
     socket.on('statusChange', (message: any) => {
-      console.log('🤖 [Webhook/Chatbot Status Change - Home]', JSON.stringify(message, null, 2));
+      console.log(
+        '🤖 [Webhook/Chatbot Status Change - Home]',
+        JSON.stringify(message, null, 2),
+      );
       dispatch(chat.actions.setStatusUpdate(true));
       dispatch(chat.actions.setChaMessagest(message));
     });
@@ -352,18 +445,46 @@ const HomeScreen = () => {
                 </Text>
               </View>
             </View>
-            <View style={{marginLeft: 'auto'}}>
+            <View style={{marginLeft: 'auto', alignItems: 'flex-end'}}>
               {item.chat.last_message_at !== undefined && (
                 <Text style={styles.time}>
                   {formatTime(item.chat.last_message_at)}
                 </Text>
               )}
-              <View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 4,
+                }}>
+                {item.chat.isPinned && <Text style={{fontSize: 12}}>📌</Text>}
+                {item.chat.isStarred && <Text style={{fontSize: 12}}>⭐</Text>}
                 {item.messageCount >= 1 && (
                   <View style={styles.countCont}>
                     <Text style={styles.count}>{item.messageCount}</Text>
                   </View>
                 )}
+                <TouchableOpacity
+                  onPress={event => {
+                    const pageY = event.nativeEvent.pageY;
+                    const screenHeight = Dimensions.get('window').height;
+                    const adjustedY =
+                      pageY > screenHeight - 150 ? pageY - 120 : pageY;
+                    setMenuY(adjustedY);
+                    setSelectedActionChat(item.chat);
+                    setChatActionModalVisible(true);
+                  }}
+                  style={{paddingHorizontal: 6, paddingVertical: 2}}>
+                  <Text
+                    style={{
+                      color: theme.TEXT_COLOR || '#333',
+                      fontSize: 16,
+                      fontWeight: 'bold',
+                    }}>
+                    ⋮
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </TouchableOpacity>
@@ -398,12 +519,32 @@ const HomeScreen = () => {
     setTimeout(() => {
       setSearch('');
       SetFilterItem('All');
+      setSelectedDeptId('');
+      setSelectedDeptName('All departments');
+      setSelectedKeyword('');
+      setSelectedLeadStatus('all');
+      setSelectedLeadStatusName('All Chats');
+      setSelectedCampaignId('');
+      setSelectedCampaignName('All campaigns');
+      setSelectedChannel('all');
+      setSelectedChannelName('All channels');
+      setSelectedSocialAccountId('all');
+      setSelectedAccountId('');
+      setSelectedAccountName('All connected accounts');
       dispatch(chatList.actions.setChatListFilter({search: ''}));
       dispatch(chatList.actions.setEmptyChatList({data: []}));
       let payload = {
         page: 1,
         hasNextPage: false,
         search: '',
+        filter: '',
+        departmentId: '',
+        quickAssistKeyword: '',
+        leadStatus: '',
+        campaignId: '',
+        channel: '',
+        socialAccountId: '',
+        accountId: '',
       };
 
       dispatch(chatList.actions.setChatFilter(payload));
@@ -416,25 +557,27 @@ const HomeScreen = () => {
   const onclickFilter = (item: string) => {
     dispatch(chatList.actions.setEmptyChatList({data: []}));
     SetFilterItem(item);
+    let filterValue = '';
     if (item === 'Unread') {
-      let payload = {
-        ...chatFilter,
-        page: 1,
-        hasNextPage: false,
-        filter: 'unread',
-      };
-      dispatch(chatList.actions.setChatFilter(payload));
-      dispatch(chatList.actions.fetchChatList(payload));
-    } else {
-      let payload = {
-        ...chatFilter,
-        page: 1,
-        hasNextPage: false,
-        filter: '',
-      };
-      dispatch(chatList.actions.setChatFilter(payload));
-      dispatch(chatList.actions.fetchChatList(payload));
+      filterValue = 'unread';
+    } else if (item === 'Open') {
+      filterValue = 'opened';
+    } else if (item === 'Starred') {
+      filterValue = 'starred';
+    } else if (item === 'Ad Clicks') {
+      filterValue = 'referral';
+    } else if (item === 'Assigned') {
+      filterValue = 'assigned';
     }
+
+    let payload = {
+      ...chatFilter,
+      page: 1,
+      hasNextPage: false,
+      filter: filterValue,
+    };
+    dispatch(chatList.actions.setChatFilter(payload));
+    dispatch(chatList.actions.fetchChatList(payload));
   };
 
   const onSelectDepartment = (deptId: string, deptName: string) => {
@@ -466,6 +609,105 @@ const HomeScreen = () => {
     dispatch(chatList.actions.setEmptyChatList({data: []}));
     dispatch(chatList.actions.setChatFilter(payload));
     dispatch(chatList.actions.fetchChatList(payload));
+  };
+
+  const onSelectLeadStatus = (statusValue: string, statusName: string) => {
+    setSelectedLeadStatus(statusValue);
+    setSelectedLeadStatusName(statusName);
+    setLeadStatusModalVisible(false);
+    const payload = {
+      ...chatFilter,
+      page: 1,
+      hasNextPage: false,
+      endCursor: '',
+      leadStatus:
+        statusValue === 'all'
+          ? ''
+          : statusValue === 'No Lead'
+          ? 'none'
+          : statusValue,
+    };
+    dispatch(chatList.actions.setEmptyChatList({data: []}));
+    dispatch(chatList.actions.setChatFilter(payload));
+    dispatch(chatList.actions.fetchChatList(payload));
+  };
+
+  const onSelectCampaign = (campId: string, campName: string) => {
+    setSelectedCampaignId(campId);
+    setSelectedCampaignName(campName);
+    setCampaignModalVisible(false);
+    const payload = {
+      ...chatFilter,
+      page: 1,
+      hasNextPage: false,
+      endCursor: '',
+      campaignId: campId,
+    };
+    dispatch(chatList.actions.setEmptyChatList({data: []}));
+    dispatch(chatList.actions.setChatFilter(payload));
+    dispatch(chatList.actions.fetchChatList(payload));
+  };
+
+  const onSelectChannel = (channelValue: string, channelName: string) => {
+    setSelectedChannel(channelValue);
+    setSelectedChannelName(channelName);
+    setChannelModalVisible(false);
+    const payload = {
+      ...chatFilter,
+      page: 1,
+      hasNextPage: false,
+      endCursor: '',
+      channel: channelValue === 'all' ? '' : channelValue,
+    };
+    dispatch(chatList.actions.setEmptyChatList({data: []}));
+    dispatch(chatList.actions.setChatFilter(payload));
+    dispatch(chatList.actions.fetchChatList(payload));
+  };
+
+  const onSelectSocialAccount = (
+    socAccId: string,
+    accId: string,
+    accName: string,
+  ) => {
+    setSelectedSocialAccountId(socAccId);
+    setSelectedAccountId(socAccId === 'all' ? '' : accId);
+    setSelectedAccountName(accName);
+    setAccountModalVisible(false);
+    const payload = {
+      ...chatFilter,
+      page: 1,
+      hasNextPage: false,
+      endCursor: '',
+      socialAccountId: socAccId === 'all' ? '' : accId,
+      accountId: socAccId === 'all' ? '' : accId,
+    };
+    dispatch(chatList.actions.setEmptyChatList({data: []}));
+    dispatch(chatList.actions.setChatFilter(payload));
+    dispatch(chatList.actions.fetchChatList(payload));
+  };
+
+  const onTogglePin = async (chatItem: any) => {
+    const chatId = chatItem._id;
+    setChatActionModalVisible(false);
+    dispatch(chatList.actions.toggleChatPinLocal({chatId}));
+    try {
+      await request.patch(`/backend/chats/toggle-chat-pin/${chatId}`);
+    } catch (error) {
+      console.log('Error toggling pin:', error);
+      dispatch(chatList.actions.toggleChatPinLocal({chatId}));
+    }
+  };
+
+  const onToggleStar = async (chatItem: any) => {
+    const chatId = chatItem._id;
+    setChatActionModalVisible(false);
+    dispatch(chatList.actions.toggleChatStarLocal({chatId}));
+    try {
+      await request.patch(`/backend/chats/toggle-chat-star/${chatId}`);
+    } catch (error) {
+      console.log('Error toggling star:', error);
+      dispatch(chatList.actions.toggleChatStarLocal({chatId}));
+    }
   };
   const renderFilterItem = useCallback(
     ({item}: {item: {item: string}}) => {
@@ -621,6 +863,33 @@ const HomeScreen = () => {
         </View>
       </ModalStructure>
       <View style={styles.mainWrap}>
+        {/* Channel and Account filter row */}
+        <View style={[styles.filterRow, {marginTop: 8, marginBottom: 8}]}>
+          {/* Channel selector */}
+          <TouchableOpacity
+            onPress={() => setChannelModalVisible(true)}
+            style={styles.deptSelector}>
+            <Text style={styles.deptLabel}>Inbox Channels</Text>
+            <View style={styles.deptValueRow}>
+              <Text style={styles.deptSelectorText} numberOfLines={1}>
+                {selectedChannelName}
+              </Text>
+              <Text style={styles.deptChevron}>▼</Text>
+            </View>
+          </TouchableOpacity>
+          {/* Account selector */}
+          <TouchableOpacity
+            onPress={() => setAccountModalVisible(true)}
+            style={styles.deptSelector}>
+            <Text style={styles.deptLabel}>Inbox account</Text>
+            <View style={styles.deptValueRow}>
+              <Text style={styles.deptSelectorText} numberOfLines={1}>
+                {selectedAccountName}
+              </Text>
+              <Text style={styles.deptChevron}>▼</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
         <View
           style={[
             styles.searchBar,
@@ -648,38 +917,68 @@ const HomeScreen = () => {
           <View style={styles.filterOpt}>
             <FlatList
               horizontal
+              showsHorizontalScrollIndicator={false}
               data={filterOptions}
               renderItem={renderFilterItem}
               keyExtractor={item => item.item}
             />
           </View>
         )}
-        {/* Department + Quick Assist filter row */}
-        <View style={styles.filterRow}>
-          {/* Department selector */}
-          <TouchableOpacity
-            onPress={() => setDeptModalVisible(true)}
-            style={styles.deptSelector}>
-            <Text style={styles.deptLabel}>Department</Text>
-            <View style={styles.deptValueRow}>
-              <Text style={styles.deptSelectorText} numberOfLines={1}>
-                {selectedDeptName}
-              </Text>
-              <Text style={styles.deptChevron}>▼</Text>
-            </View>
-          </TouchableOpacity>
-          {/* Quick Assist selector */}
-          <TouchableOpacity
-            onPress={() => setQaModalVisible(true)}
-            style={styles.deptSelector}>
-            <Text style={styles.deptLabel}>Quick assist</Text>
-            <View style={styles.deptValueRow}>
-              <Text style={styles.deptSelectorText} numberOfLines={1}>
-                {selectedKeyword || 'All quick assists'}
-              </Text>
-              <Text style={styles.deptChevron}>▼</Text>
-            </View>
-          </TouchableOpacity>
+        {/* Horizontal scrollable selectors row */}
+        <View style={{marginBottom: 12}}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRowScroll}>
+            {/* Department selector */}
+            <TouchableOpacity
+              onPress={() => setDeptModalVisible(true)}
+              style={styles.deptSelector}>
+              <Text style={styles.deptLabel}>Department</Text>
+              <View style={styles.deptValueRow}>
+                <Text style={styles.deptSelectorText} numberOfLines={1}>
+                  {selectedDeptName}
+                </Text>
+                <Text style={styles.deptChevron}>▼</Text>
+              </View>
+            </TouchableOpacity>
+            {/* Quick Assist selector */}
+            <TouchableOpacity
+              onPress={() => setQaModalVisible(true)}
+              style={styles.deptSelector}>
+              <Text style={styles.deptLabel}>Quick assist</Text>
+              <View style={styles.deptValueRow}>
+                <Text style={styles.deptSelectorText} numberOfLines={1}>
+                  {selectedKeyword || 'All quick assists'}
+                </Text>
+                <Text style={styles.deptChevron}>▼</Text>
+              </View>
+            </TouchableOpacity>
+            {/* Lead Status selector */}
+            <TouchableOpacity
+              onPress={() => setLeadStatusModalVisible(true)}
+              style={styles.deptSelector}>
+              <Text style={styles.deptLabel}>Lead Status</Text>
+              <View style={styles.deptValueRow}>
+                <Text style={styles.deptSelectorText} numberOfLines={1}>
+                  {selectedLeadStatusName}
+                </Text>
+                <Text style={styles.deptChevron}>▼</Text>
+              </View>
+            </TouchableOpacity>
+            {/* Campaign selector */}
+            <TouchableOpacity
+              onPress={() => setCampaignModalVisible(true)}
+              style={styles.deptSelector}>
+              <Text style={styles.deptLabel}>Campaign</Text>
+              <View style={styles.deptValueRow}>
+                <Text style={styles.deptSelectorText} numberOfLines={1}>
+                  {selectedCampaignName}
+                </Text>
+                <Text style={styles.deptChevron}>▼</Text>
+              </View>
+            </TouchableOpacity>
+          </ScrollView>
         </View>
         {/* Department picker modal */}
         <ModalStructure
@@ -753,6 +1052,201 @@ const HomeScreen = () => {
                 </TouchableOpacity>
               )}
             />
+          </View>
+        </ModalStructure>
+
+        {/* Lead Status picker modal */}
+        <ModalStructure
+          isVisible={leadStatusModalVisible}
+          modal={{
+            maxHeight: '40%',
+            width: width * 0.7,
+            marginTop: Platform.OS === 'ios' ? width * 0.8 : width * 0.7,
+            marginLeft: width * 0.08,
+          }}
+          onBackground_Press={() => setLeadStatusModalVisible(false)}>
+          <View style={{paddingVertical: 8}}>
+            <TouchableOpacity
+              onPress={() => onSelectLeadStatus('all', 'All Chats')}
+              style={[
+                styles.deptItem,
+                selectedLeadStatus === 'all' && {
+                  backgroundColor: 'rgba(0,0,0,0.06)',
+                },
+              ]}>
+              <Text style={styles.deptItemText}>All Chats</Text>
+            </TouchableOpacity>
+            <FlatList
+              data={leadStatuses}
+              keyExtractor={item => item}
+              renderItem={({item}) => (
+                <TouchableOpacity
+                  onPress={() => onSelectLeadStatus(item, item)}
+                  style={[
+                    styles.deptItem,
+                    selectedLeadStatus === item && {
+                      backgroundColor: 'rgba(0,0,0,0.06)',
+                    },
+                  ]}>
+                  <Text style={styles.deptItemText}>{item}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </ModalStructure>
+
+        {/* Campaign picker modal */}
+        <ModalStructure
+          isVisible={campaignModalVisible}
+          modal={{
+            maxHeight: '40%',
+            width: width * 0.7,
+            marginTop: Platform.OS === 'ios' ? width * 0.8 : width * 0.7,
+            marginLeft: width * 0.22,
+          }}
+          onBackground_Press={() => setCampaignModalVisible(false)}>
+          <View style={{paddingVertical: 8}}>
+            <TouchableOpacity
+              onPress={() => onSelectCampaign('', 'All campaigns')}
+              style={[
+                styles.deptItem,
+                !selectedCampaignId && {backgroundColor: 'rgba(0,0,0,0.06)'},
+              ]}>
+              <Text style={styles.deptItemText}>All campaigns</Text>
+            </TouchableOpacity>
+            <FlatList
+              data={campaigns}
+              keyExtractor={cam => cam._id}
+              renderItem={({item}) => (
+                <TouchableOpacity
+                  onPress={() => onSelectCampaign(item._id, item.name)}
+                  style={[
+                    styles.deptItem,
+                    selectedCampaignId === item._id && {
+                      backgroundColor: 'rgba(0,0,0,0.06)',
+                    },
+                  ]}>
+                  <Text style={styles.deptItemText}>{item.name}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </ModalStructure>
+
+        {/* Channel picker modal */}
+        <ModalStructure
+          isVisible={channelModalVisible}
+          modal={{
+            maxHeight: '40%',
+            width: width * 0.7,
+            marginTop: Platform.OS === 'ios' ? width * 0.45 : width * 0.35,
+            marginLeft: width * 0.08,
+          }}
+          onBackground_Press={() => setChannelModalVisible(false)}>
+          <View style={{paddingVertical: 8}}>
+            <FlatList
+              data={channels}
+              keyExtractor={item => item.value}
+              renderItem={({item}) => (
+                <TouchableOpacity
+                  onPress={() => onSelectChannel(item.value, item.name)}
+                  style={[
+                    styles.deptItem,
+                    selectedChannel === item.value && {
+                      backgroundColor: 'rgba(0,0,0,0.06)',
+                    },
+                  ]}>
+                  <Text style={styles.deptItemText}>{item.name}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </ModalStructure>
+
+        {/* Social Account picker modal */}
+        <ModalStructure
+          isVisible={accountModalVisible}
+          modal={{
+            maxHeight: '45%',
+            width: width * 0.7,
+            marginTop: Platform.OS === 'ios' ? width * 0.45 : width * 0.35,
+            marginLeft: width * 0.22,
+          }}
+          onBackground_Press={() => setAccountModalVisible(false)}>
+          <View style={{paddingVertical: 8}}>
+            <TouchableOpacity
+              onPress={() =>
+                onSelectSocialAccount('all', '', 'All connected accounts')
+              }
+              style={[
+                styles.deptItem,
+                selectedSocialAccountId === 'all' && {
+                  backgroundColor: 'rgba(0,0,0,0.06)',
+                },
+              ]}>
+              <Text style={styles.deptItemText}>All connected accounts</Text>
+            </TouchableOpacity>
+            <FlatList
+              data={socialAccounts}
+              keyExtractor={acc => acc._id}
+              renderItem={({item}) => (
+                <TouchableOpacity
+                  onPress={() =>
+                    onSelectSocialAccount(
+                      item._id,
+                      item.accountId || item.phone_number_id,
+                      item.accountLabel || item.accountName,
+                    )
+                  }
+                  style={[
+                    styles.deptItem,
+                    selectedSocialAccountId === item._id && {
+                      backgroundColor: 'rgba(0,0,0,0.06)',
+                    },
+                  ]}>
+                  <Text style={styles.deptItemText}>
+                    {item.accountLabel || item.accountName}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </ModalStructure>
+
+        {/* Chat Actions Context Modal */}
+        <ModalStructure
+          isVisible={chatActionModalVisible}
+          modal={{
+            height: 110,
+            width: width * 0.5,
+            marginTop: menuY,
+            marginLeft: 'auto',
+            marginRight: 16,
+          }}
+          onBackground_Press={() => setChatActionModalVisible(false)}>
+          <View style={{paddingVertical: 12}}>
+            {selectedActionChat && (
+              <>
+                <TouchableOpacity
+                  onPress={() => onTogglePin(selectedActionChat)}
+                  style={styles.deptItem}>
+                  <Text style={styles.deptItemText}>
+                    {selectedActionChat.isPinned
+                      ? '📌 Unpin Chat'
+                      : '📌 Pin Chat'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onToggleStar(selectedActionChat)}
+                  style={styles.deptItem}>
+                  <Text style={styles.deptItemText}>
+                    {selectedActionChat.isStarred
+                      ? '⭐ Unstar Chat'
+                      : '⭐ Star Chat'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </ModalStructure>
         <View style={styles.list}>
